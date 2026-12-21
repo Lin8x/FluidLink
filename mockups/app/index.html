@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FluidLink mockup</title>
+<meta name="claude:search" content="Clickable prototype of FluidLink, an app that links an Android phone (and tablets, Linux machines and TVs) to a Windows, macOS or Linux computer. A simulated desktop shows the phone's screen mirrored and controllable, phone apps opening as their own windows pinned to the taskbar or dock, a photo grid with open-in-your-editor and save or move, a phone file browser, messages and notifications. Like a phone link or device connect app, on a black Fluid design with blue accents.">
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto+Flex:opsz,wght@8..144,300;8..144,400;8..144,500;8..144,600;8..144,700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,300..600,0..1,0&display=block">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="bar">
+  <div class="brand"><img src="logo.svg" alt=""><div><h1>FluidLink</h1><p>Clickable mockup · draft 1</p></div></div>
+  <div class="tools">
+    <div class="seg" role="group" aria-label="Show">
+      <button data-g="view" data-v="both">Both</button>
+      <button data-g="view" data-v="desk">Computer</button>
+      <button data-g="view" data-v="phone">Phone</button>
+    </div>
+    <div class="seg" role="group" aria-label="Computer">
+      <button data-g="os" data-v="win">Windows</button>
+      <button data-g="os" data-v="mac">macOS</button>
+      <button data-g="os" data-v="lin">Linux</button>
+    </div>
+    <label class="ctl">Screen
+      <select id="size">
+        <option value="phone">Phone (Linux phone)</option>
+        <option value="fold">Foldable</option>
+        <option value="tablet">Tablet</option>
+        <option value="laptop" selected>Laptop</option>
+        <option value="wide">Wide desktop</option>
+        <option value="tv">TV</option>
+      </select>
+    </label>
+    <div class="seg" role="group" aria-label="Orientation">
+      <button data-g="orient" data-v="land" title="Landscape"><span class="i">crop_landscape</span></button>
+      <button data-g="orient" data-v="port" title="Portrait"><span class="i">crop_portrait</span></button>
+    </div>
+    <label class="ctl">Data
+      <select id="data">
+        <option value="none">None</option>
+        <option value="few" selected>A few</option>
+        <option value="lots">Lots</option>
+      </select>
+    </label>
+    <label class="ctl">Try
+      <select id="sim">
+        <option value="">a situation…</option>
+        <option value="first">First time: link a phone</option>
+        <option value="photo">Take a photo on the phone</option>
+        <option value="call">Incoming call</option>
+        <option value="text">New text message</option>
+        <option value="perm">Screen control needs permission</option>
+        <option value="offline">Phone goes out of range</option>
+        <option value="usb">Plug in a USB cable</option>
+        <option value="webcam">Use the phone as a webcam</option>
+        <option value="touchpad">Use the phone as a touchpad</option>
+        <option value="fm">FluidMessages is installed</option>
+        <option value="palette">Command palette (Ctrl K)</option>
+        <option value="reset">Start over</option>
+      </select>
+    </label>
+  </div>
+</header>
+
+<main class="stage">
+  <figure class="dev" id="phoneWrap">
+    <div class="phone"><div class="scr sf" id="phone"></div></div>
+    <figcaption>Android phone · FluidLink and the phone it controls</figcaption>
+  </figure>
+  <figure class="dev" id="deskWrap">
+    <div id="deskFit"><div class="desk" id="desk"></div></div>
+    <figcaption id="deskCap">Computer</figcaption>
+  </figure>
+</main>
+
+<footer class="foot">Made-up people, devices, photos and files. Nothing leaves this page. Click anything on the mirrored phone to control it, drag app windows by their title bar, drag photos onto the desktop, and press <kbd>Ctrl</kbd> <kbd>K</kbd> for the command palette. <kbd>Esc</kbd> closes things.</footer>
+<script src="app.js"></script>
+</body>
+</html>

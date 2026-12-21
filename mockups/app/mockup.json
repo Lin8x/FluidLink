@@ -1,0 +1,20 @@
+{
+  "name": "app",
+  "title": "FluidLink app (computer + Android phone)",
+  "artifact": "https://claude.ai/artifact/EUQLvWDSpGn7W63wJVsXp7",
+  "status": "draft",
+  "approved": null,
+  "version": null,
+  "commit": null,
+  "sources": [],
+  "screens": [
+    "Computer (Windows, macOS, Linux; also Linux phone, foldable, tablet, TV sizes): devices home, screen mirror and control, phone apps as their own windows (pin to taskbar/Dock/panel), photos (grid, viewer, open in editor of choice, save, move, delete with undo, drag to desktop), files (phone + computer panes, edit text files, drag and drop), messages and calls (with FluidMessages hand-off), tools (find my phone, shared clipboard, webcam, hotspot, touchpad, presenter, media, commands, send link), settings (grouped, searchable), link a device (find nearby, QR, type it in, 6-digit match code), notifications panel, command palette, incoming call",
+    "Android phone: launcher with the real phone apps, FluidLink app (connection card, quick tools, per-computer permissions, other devices), first-run linking, match code, screen-control permission, touchpad, presenter remote, webcam, notification shade with the FluidLink ongoing notification"
+  ],
+  "notes": [
+    "Draft 1 (2026-12-21): first mockup. Built on FluidTransfer's look (black, Fluid blue #0a84ff/#64d2ff, Roboto Flex, Material Symbols Rounded, Apple-style gradient icon).",
+    "Messages: basic texts and calls built in; recommends FluidMessages and hands off to it when installed on both devices.",
+    "Any device can link to any device: Android phones and tablets, Linux machines (as a computer or as a phone), Windows and macOS computers, Android TVs."
+  ],
+  "superseded_by": null
+}
