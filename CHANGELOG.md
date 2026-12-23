@@ -1,0 +1,20 @@
+# Changelog
+
+Everything that changed in FluidLink, newest first.
+## 0.1.0 (2026-12-23)
+
+### Documentation
+- Add FluidLink app mockup, draft 1
+- Record approval of FluidLink app mockup
+- Performance numbers for 0.1.0, and mark the mockup as built
+
+### Faster
+- Cut the Android app from 43 MB to 13 MB
+
+### Fixed
+- Keep pages, typed text and searches across window shapes
+- Phone thumbnails, mirror setup in odd places, and a leaked listener
+- Let the video player read the stream's size before showing it
+
+### New
+- Build the FluidLink app for computers and Android phones
