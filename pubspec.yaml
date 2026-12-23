@@ -21,9 +21,11 @@ dependencies:
   file_picker: ^13.6.1
   media_kit: any
   media_kit_video: any
-  media_kit_libs_video: any
+  media_kit_libs_linux: any
+  media_kit_libs_windows_video: any
+  media_kit_libs_macos_video: any
   qr: any
-  mobile_scanner: any
+  flutter_zxing: any
   intl: any
   window_manager: any
   archive: any

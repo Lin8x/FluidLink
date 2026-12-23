@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:mobile_scanner/mobile_scanner.dart';
+import 'package:flutter_zxing/flutter_zxing.dart';
 import 'package:qr/qr.dart';
 
 import '../app.dart';
@@ -276,16 +276,14 @@ class _ScanState extends State<_Scan> {
             borderRadius: BorderRadius.circular(18),
             child: SizedBox(
               height: 280,
-              child: MobileScanner(
-                onDetect: (cap) {
-                  if (done) return;
-                  for (final b in cap.barcodes) {
-                    final v = b.rawValue;
-                    if (v != null && widget.onLink(v)) {
-                      done = true;
-                      return;
-                    }
-                  }
+              child: ReaderWidget(
+                codeFormat: Format.qrCode,
+                showGallery: false,
+                showToggleCamera: false,
+                onScan: (code) {
+                  final v = code.text;
+                  if (done || v == null) return;
+                  if (widget.onLink(v)) done = true;
                 },
               ),
             ),

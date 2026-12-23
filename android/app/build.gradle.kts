@@ -52,6 +52,18 @@ android {
         }
     }
 
+    // Native libraries compressed in the APK: about half the download, unpacked on install.
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
+        }
+    }
+
+    // Android lint crashes on a plugin's Java sources (camera); the app's own code is small.
+    lint {
+        checkReleaseBuilds = false
+    }
+
     // F-Droid and reproducible builds: no Google dependency metadata blob in the APK.
     dependenciesInfo {
         includeInApk = false
