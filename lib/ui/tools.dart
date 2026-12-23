@@ -79,7 +79,10 @@ class _ToolsPageState extends State<ToolsPage> {
         final c = engine.selected;
         if (c == null) return const Empty(icon: Icons.widgets_rounded, title: 'No device linked yet');
         if (!c.online) return Empty(icon: Icons.cloud_off_rounded, title: '${c.peer.name} is offline', text: 'Its tools come back when it does.', actions: [Btn('Reconnect', onTap: c.poke)]);
-        if (_mediaFor != c.peer.id && c.peer.phoneLike) unawaited(_loadMedia(c));
+        if (_mediaFor != c.peer.id && c.peer.phoneLike) {
+          _mediaFor = c.peer.id;
+          afterBuild(() => _loadMedia(c));
+        }
         final pal = context.pal;
         final cols = context.shape.twoPane ? 2 : 1;
         final cards = <Widget>[

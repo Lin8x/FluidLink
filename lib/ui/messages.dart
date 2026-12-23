@@ -28,6 +28,8 @@ class _MessagesPageState extends State<MessagesPage> {
   StreamSubscription<Map>? _sub;
   bool newMsg = false;
   String q = '';
+  final _search = TextEditingController();
+  final _listKey = GlobalKey();
 
   Future<void> _load(PeerConn c) async {
     _for = c.peer.id;
@@ -63,7 +65,8 @@ class _MessagesPageState extends State<MessagesPage> {
         if (_for != c.peer.id) {
           threads = [];
           open = null;
-          unawaited(_load(c));
+          _for = c.peer.id;
+          afterBuild(() => _load(c));
         }
         final pal = context.pal;
         if (error == 'access') {
@@ -72,11 +75,11 @@ class _MessagesPageState extends State<MessagesPage> {
         if (error != null) return Empty(icon: Icons.error_outline_rounded, title: 'Couldn’t load texts', text: error, actions: [Btn('Try again', onTap: () => _load(c))]);
         final two = context.shape.twoPane;
         final shown = q.isEmpty ? threads : threads.where((t) => '${t['name']} ${t['address']} ${t['snippet']}'.toLowerCase().contains(q.toLowerCase())).toList();
-        final list = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        final list = KeyedSubtree(key: _listKey, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
             child: Row(children: [
-              Expanded(child: SearchField(hint: 'Search texts', maxWidth: 600, onChanged: (v) => setState(() => q = v))),
+              Expanded(child: SearchField(hint: 'Search texts', maxWidth: 600, controller: _search, onChanged: (v) => setState(() => q = v))),
               const SizedBox(width: 8),
               IconBtn(Icons.edit_rounded, tip: 'New message', onTap: () => setState(() { newMsg = true; open = null; })),
             ]),
@@ -108,12 +111,12 @@ class _MessagesPageState extends State<MessagesPage> {
                         },
                       ),
           ),
-        ]);
+        ]));
         final convo = newMsg
-            ? _Conversation(key: const ValueKey('new'), conn: c, thread: null, onBack: () => setState(() => newMsg = false), onSent: () => _load(c))
+            ? _Conversation(key: const GlobalObjectKey('convo-new'), conn: c, thread: null, onBack: () => setState(() => newMsg = false), onSent: () => _load(c))
             : open == null
                 ? null
-                : _Conversation(key: ValueKey(open!['id']), conn: c, thread: open, onBack: () => setState(() => open = null), onSent: () => _load(c));
+                : _Conversation(key: GlobalObjectKey('convo-${open!['id']}'), conn: c, thread: open, onBack: () => setState(() => open = null), onSent: () => _load(c));
         if (two) {
           return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             SizedBox(width: Breakpoints.listPane, child: list),

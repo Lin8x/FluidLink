@@ -49,6 +49,8 @@ class _SettingsPageState extends State<SettingsPage> {
   String open = 'device';
   String q = '';
   bool picked = false; // on one-pane windows: a group is open
+  final _search = TextEditingController();
+  final _listKey = GlobalKey(), _pageKey = GlobalKey();
 
   List<_Group> get shown => q.isEmpty ? _groups : _groups.where((g) => '${g.title} ${g.words.join(' ')}'.toLowerCase().contains(q.toLowerCase())).toList();
 
@@ -56,19 +58,19 @@ class _SettingsPageState extends State<SettingsPage> {
   Widget build(BuildContext context) => Watch(also: updates, builder: (context) {
         final pal = context.pal;
         final two = context.shape.twoPane;
-        final list = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Padding(padding: const EdgeInsets.fromLTRB(12, 0, 12, 8), child: SearchField(hint: 'Search settings', maxWidth: 600, onChanged: (v) => setState(() => q = v))),
+        final list = KeyedSubtree(key: _listKey, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Padding(padding: const EdgeInsets.fromLTRB(12, 0, 12, 8), child: SearchField(hint: 'Search settings', maxWidth: 600, controller: _search, onChanged: (v) => setState(() => q = v))),
           Expanded(
             child: ListView(padding: const EdgeInsets.symmetric(horizontal: 8), children: [
               for (final g in shown) Tile(icon: g.icon, title: g.title, selected: two && open == g.id, onTap: () => setState(() { open = g.id; picked = true; }), trailing: two ? null : const Icon(Icons.chevron_right_rounded)),
               if (shown.isEmpty) const Padding(padding: EdgeInsets.all(16), child: Mut('No settings match')),
             ]),
           ),
-        ]);
-        final page = ListView(key: PageStorageKey('settings-$open'), padding: pagePad(context), children: [
+        ]));
+        final page = KeyedSubtree(key: _pageKey, child: ListView(key: PageStorageKey('settings-$open'), padding: pagePad(context), children: [
           if (!two) Align(alignment: Alignment.centerLeft, child: Btn.t('All settings', icon: Icons.arrow_back_rounded, small: true, onTap: () => setState(() => picked = false))),
           Readable(max: 760, child: _body(context, open)),
-        ]);
+        ]));
         if (two) {
           return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             SizedBox(width: 280, child: list),

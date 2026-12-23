@@ -111,7 +111,10 @@ class _AppsPageState extends State<AppsPage> {
         if (c == null) return const Empty(icon: Icons.apps_rounded, title: 'No device linked yet');
         if (!c.online) return Empty(icon: Icons.cloud_off_rounded, title: '${c.peer.name} is offline', text: 'Its apps show up here when it’s back.', actions: [Btn('Reconnect', onTap: c.poke)]);
         if (!c.can('apps')) return Empty(icon: Icons.apps_rounded, title: 'Apps from ${c.peer.name} are coming later', text: 'Opening apps in windows works with Android phones and tablets for now.');
-        if (_for != c.peer.id) unawaited(_load(c));
+        if (_for != c.peer.id) {
+          _for = c.peer.id;
+          afterBuild(() => _load(c));
+        }
         final pal = context.pal;
         var list = apps;
         final total = list.length;

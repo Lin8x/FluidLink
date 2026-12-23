@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -517,3 +519,6 @@ EdgeInsets pagePad(BuildContext context) {
   if (s == WindowShape.narrowTall) return const EdgeInsets.fromLTRB(14, 6, 14, 18);
   return const EdgeInsets.fromLTRB(22, 8, 22, 24);
 }
+
+/// Runs [f] after the current frame, for work a build notices it needs (loading a page).
+void afterBuild(FutureOr<void> Function() f) => WidgetsBinding.instance.addPostFrameCallback((_) => f());

@@ -30,12 +30,16 @@ class Adb {
   static String? _path;
   static String? override;
 
+  /// Turned on by tests, so no real adb runs.
+  static bool disabled = false;
+
   static Future<String?> find() async {
+    if (disabled) return null;
     if (override != null && File(override!).existsSync()) return override;
     if (_path != null && File(_path!).existsSync()) return _path;
     final exe = Platform.isWindows ? 'adb.exe' : 'adb';
     final dirs = <String>[
-      p.join((await getApplicationSupportDirectory()).path, 'platform-tools'),
+      p.join(await _support(), 'platform-tools'),
       for (final v in ['ANDROID_HOME', 'ANDROID_SDK_ROOT']) if (Platform.environment[v] != null) p.join(Platform.environment[v]!, 'platform-tools'),
       if (Platform.isLinux) ...[p.join(_home, 'Android', 'Sdk', 'platform-tools'), '/usr/bin', '/usr/local/bin', '/usr/lib/android-sdk/platform-tools'],
       if (Platform.isMacOS) ...[p.join(_home, 'Library', 'Android', 'sdk', 'platform-tools'), '/opt/homebrew/bin', '/usr/local/bin'],
@@ -48,6 +52,14 @@ class Adb {
       if (f.existsSync()) return _path = f.path;
     }
     return null;
+  }
+
+  static Future<String> _support() async {
+    try {
+      return (await getApplicationSupportDirectory()).path;
+    } catch (_) {
+      return '';
+    }
   }
 
   static String get _home => Platform.environment['HOME'] ?? Platform.environment['USERPROFILE'] ?? '';

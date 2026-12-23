@@ -126,7 +126,10 @@ class _PhotosPageState extends State<PhotosPage> {
         final c = engine.selected;
         if (c == null) return const Empty(icon: Icons.photo_library_rounded, title: 'No device linked yet');
         if (!c.online) return Empty(icon: Icons.cloud_off_rounded, title: '${c.peer.name} is offline', text: 'Its photos show up here when it’s back.', actions: [Btn('Reconnect', onTap: c.poke)]);
-        if (_for != c.peer.id) unawaited(_reset(c));
+        if (_for != c.peer.id) {
+          _for = c.peer.id;
+          afterBuild(() => _reset(c));
+        }
         final pal = context.pal;
         final list = shown;
         if (error != null && items.isEmpty) {

@@ -383,12 +383,12 @@ class _PaneState extends State<_Pane> {
       if (_for != c.peer.id) {
         _for = c.peer.id;
         path = '';
-        if (c.online) unawaited(load());
+        if (c.online) afterBuild(load);
       }
       if (!c.online) return Box(child: Empty(icon: Icons.cloud_off_rounded, title: '${c.peer.name} is offline', actions: [Btn('Reconnect', onTap: c.poke)]));
     } else if (_for == null) {
       _for = 'local';
-      unawaited(load());
+      afterBuild(load);
     }
     final shown = q.isEmpty ? items : items.where((e) => e.name.toLowerCase().contains(q.toLowerCase())).toList();
     final header = Padding(
@@ -485,11 +485,12 @@ class _PaneState extends State<_Pane> {
       ),
     ]);
     // Drops from the other pane, and (on the device side) from the computer's own file manager.
+    final content = body;
     body = DragTarget<DragFiles>(
       onWillAcceptWithDetails: (d) => d.data.fromDevice != remote,
       onAcceptWithDetails: (d) => receive(d.data),
       builder: (c, cand, _) => Stack(children: [
-        Positioned.fill(child: body),
+        Positioned.fill(child: content),
         if (cand.isNotEmpty || dropping) Positioned.fill(child: IgnorePointer(child: Container(decoration: BoxDecoration(borderRadius: BorderRadius.circular(20), border: Border.all(color: pal.p, width: 3), color: pal.p.withValues(alpha: .08))))),
       ]),
     );
