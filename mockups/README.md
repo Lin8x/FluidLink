@@ -5,7 +5,7 @@ Clickable HTML prototypes, made and approved before the real screens are built. 
 
 | Mockup | Status | What it covers |
 | --- | --- | --- |
-| [`app/`](app/) | draft | The whole FluidLink app on the computer and the Android phone |
+| [`app/`](app/) | approved | The whole FluidLink app on the computer and the Android phone |
 
 Process: make the mockup, publish it as a Claude Artifact, iterate with Dan until approved, record
 the approval in `mockup.json`, then build the real screens and list them under `sources`.
