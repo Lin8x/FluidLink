@@ -1,6 +1,13 @@
 # Changelog
 
 Everything that changed in FluidLink, newest first.
+## 0.1.1 (2026-12-23)
+
+### Documentation
+- Sync the FluidLink mockup to draft 3
+
+### Fixed
+- The AppImage opens on current systems
 ## 0.1.0 (2026-12-23)
 
 ### Documentation
