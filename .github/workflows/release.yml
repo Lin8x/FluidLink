@@ -23,7 +23,8 @@ env:
   RELEASE: ${{ (github.event_name == 'push' || inputs.tag != '') && 'true' || 'false' }}
 jobs:
   linux:
-    runs-on: ubuntu-22.04
+    # 24.04: zxing (QR codes) needs a newer C++ compiler than 22.04 has.
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
         with:
@@ -168,7 +169,7 @@ jobs:
           done
           "$tools/apksigner" verify --print-certs out/FluidLink-Android-arm64-v8a.apk
           if [[ "$RELEASE" == true ]]; then
-            got=$("$tools/apksigner" verify --print-certs out/FluidLink-Android-arm64-v8a.apk | awk -F': ' '/SHA-256 digest/{print $2; exit}')
+            got=$("$tools/apksigner" verify --print-certs out/FluidLink-Android-arm64-v8a.apk | grep -oE 'SHA-256 digest: [0-9a-f]{64}' | head -n 1 | awk '{print $3}')
             want=$(cat android/apk-cert-sha256.txt)
             [[ "$got" == "$want" ]] || { echo "::error::APK certificate $got isn't the official $want"; exit 1; }
           fi
