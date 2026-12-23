@@ -25,7 +25,8 @@ const MORE_APPS = [];
 W1.forEach((a, x) => W2.forEach(([b, i], y) => { if ((x + y) % 2 === 0) MORE_APPS.push({id: `g${x}_${y}`, n: `${a} ${b}`, c: `hsl(${(x * 37 + y * 53) % 360} 55% 45%)`, i}); }));
 const PCAPPS = [['term','Terminal','#2b2d36','terminal'],['files','Files','#3d7be0','folder'],['text','Text Editor','#6a5acd','description'],['web','Web browser','#e8632b','public'],['krita','Krita','#3b8bd8','brush'],['sys','System Monitor','#30a46c','monitoring']].map(([id, n, c, i]) => ({id, n, c, i}));
 const TVAPPS = [['ftv2','FluidTV Launcher','#7d5cff','live_tv'],['fmus2','FluidMusic','#ff375f','music_note'],['tvset','Settings','#636366','settings']].map(([id, n, c, i]) => ({id, n, c, i}));
-const allApps = () => [...APPS, ...MORE_APPS, ...PCAPPS, ...TVAPPS];
+const SCREEN_APP = {id:'screen', n:'My phone', c:'linear-gradient(#5ac8fa,#0a5cff)', i:'smartphone'};
+const allApps = () => [SCREEN_APP, ...APPS, ...MORE_APPS, ...PCAPPS, ...TVAPPS];
 const app = id => allApps().find(a => a.id === id) || APPS[0];
 
 const FIRST = ['Maya','Sam','Jordan','Priya','Leo','Ava','Noah','Zoe','Kai','Mila','Omar','Ines','Theo','Lena','Ravi','Nora'];
@@ -60,7 +61,7 @@ const EDITORS = {
   mac:[['Preview','#5ac8fa'],['Photos','#ff9f0a'],['Pixelmator Pro','#ff375f'],['Affinity Photo','#7e4dd2'],['Adobe Photoshop','#31a8ff'],['GIMP','#7a6a53'],['FluidGallery editor','#ff9f0a']],
   lin:[['GIMP','#7a6a53'],['Krita','#3b8bd8'],['darktable','#555'],['RawTherapee','#c0392b'],['Pinta','#2f9e64'],['FluidGallery editor','#ff9f0a']],
 };
-const SIZES = {phone:[360,760,'full'], fold:[690,840,'full'], tablet:[1100,760,'full'], laptop:[1280,800,'win'], wide:[1680,920,'win'], tv:[1280,720,'tv']};
+const SIZES = {phone:[360,760,'full'], fold:[690,840,'full'], tablet:[1100,760,'full'], laptop:[1280,800,'win'], wide:[1680,920,'win'], tv:[1280,720,'tv'], ultra:[2560,1080,'win'], short:[1280,460,'win'], split:[1280,330,'full']};
 
 /* photos: generated on demand so 12,480 costs nothing */
 const PCOUNT = {none:0, few:48, lots:12480};
@@ -110,7 +111,7 @@ function fresh() {
   return {view: innerWidth < 1000 ? 'desk' : 'both', os:'win', size:'laptop', orient:'land', data:'few',
     page:'home', dev:'ph', theme:'black', accent:'#0a84ff', density:'Comfortable', text:100,
     phone:{scr:'home', app:null, shade:false, fl:'home'}, mirroring:true, land:false, quality:'Auto', screenOff:false,
-    wins:[], focus:'main', main:null, pinned:['fmsg','notes'], minimized:false,
+    wins:[], focus:'main', main:null, pinned:['screen','fmsg','notes'], minimized:false,
     sel:new Set(), last:null, pfilter:'All', tile:120, shown:120, viewer:null, modal:null,
     editor:'ask', toast:null, notif:false, palette:false, pq:'', pi:0,
     path:['Internal storage'], fsel:null, conv:0, fm:false, fmHide:false, mtab:'Messages', sent:{},
@@ -292,7 +293,7 @@ function screenPage(w) {
   return `<div class="mirror-wrap"><div class="mirror${S.land ? ' land' : ''}" style="width:auto;height:auto;padding:6px">${scaledPhone(sc, 'm', S.land)}</div>
     <div class="mtools">
       <div class="lat"><span><b>●</b> Live</span><span>${S.usb ? '3' : '12'} ms</span><span>60 fps</span><span>${S.usb ? 'USB cable' : 'Wi-Fi'}</span><span>${S.quality}</span></div>
-      <div class="grid">${[['arrow_back','Back','pback'],['circle','Home','phome'],['crop_square','Recents','toast'],['screen_rotation','Rotate','rotate'],['screenshot','Screenshot','shot'],['radio_button_checked','Record','toast'],['volume_down','Vol −','toast'],['volume_up','Vol +','toast'],['keyboard','Keyboard','toast'],['content_paste','Paste','toast'],['mobile_off','Screen off','screenoff'],['open_in_new','Pop out','popout']].map(([i, l, a]) => `<button data-a="${a}" data-m="${l}"${a === 'screenoff' && S.screenOff ? ' class="on"' : ''}>${I(i)}${l}</button>`).join('')}</div>
+      <div class="grid">${[['arrow_back','Back','pback'],['circle','Home','phome'],['crop_square','Recents','toast'],['screen_rotation','Rotate','rotate'],['screenshot','Screenshot','shot'],['radio_button_checked','Record','toast'],['volume_down','Vol −','toast'],['volume_up','Vol +','toast'],['keyboard','Keyboard','toast'],['mobile_off','Screen off','screenoff'],['open_in_full','Full screen','fson'],['open_in_new','As a window','screenapp'],['push_pin','Pin to ' + TB[S.os],'screenpin'],['content_paste','Paste','toast']].map(([i, l, a]) => `<button data-a="${a}" data-m="${l}"${a === 'screenoff' && S.screenOff ? ' class="on"' : ''}>${I(i)}${l}</button>`).join('')}</div>
       <div class="srow" style="background:var(--s1)"><span class="tx"><b>Quality</b><small>Auto adjusts to your connection</small></span><select data-in="quality" id="quality">${['Auto','Sharpest','Smoothest','Data saver'].map(q => `<option${q === S.quality ? ' selected' : ''}>${q}</option>`).join('')}</select></div>
       <p class="mut" style="margin:0;font-size:13px">Click and scroll on the phone to control it. Your keyboard types on the phone, and drag files onto it to send them. <button class="btn t sm" data-a="stopmirror">Stop sharing</button></p>
     </div></div>`;
@@ -315,6 +316,7 @@ function appsPage(w) {
   } else grid = `<div class="agrid">${list.map(tile).join('')}</div>`;
   return `<div class="card" style="display:flex;gap:12px;align-items:center;margin-bottom:12px;flex-wrap:wrap">${I('open_in_new')}<span style="flex:1;min-width:200px">Apps open in their own windows, next to your other apps. ${d.k === 'phone' ? 'Each runs on its own virtual screen, so you can keep using the phone.' : ''} Right-click to pin one to your ${TB[S.os]} or ${MENU[S.os]}.</span></div>
     <div class="pbar2"><label class="search" style="max-width:320px">${I('search')}<input id="aq" data-in="aq" placeholder="Search ${fmt(total)} apps" value="${esc(S.aq)}"></label>${['All','Pinned','Recent'].map(f => `<button class="chip${S.afilter === f ? ' on' : ''}" data-a="afilter" data-v="${f}">${f}</button>`).join('')}<span class="mut" style="margin-left:auto">${list.length === total ? fmt(total) + ' apps' : `Showing ${fmt(list.length)} of ${fmt(total)}`}</span></div>
+    ${S.afilter === 'All' && !S.aq && d.k !== 'pc' ? `<div class="card" style="display:flex;gap:12px;align-items:center;margin-bottom:6px;flex-wrap:wrap"><span class="ico sm" style="--c:${SCREEN_APP.c}">${I('smartphone', 1)}</span><span style="flex:1;min-width:180px"><b>The whole screen, as an app</b><br><span class="mut">${esc(d.n)}’s full screen in its own window, pinned to your ${TB[S.os]} like any other app.</span></span><button class="btn sm p" data-a="screenapp">Open</button><button class="btn sm" data-a="screenpin">${S.pinned.includes('screen') ? 'Unpin' : 'Pin'}</button></div>` : ''}
     ${S.afilter === 'All' && !S.aq && d.k === 'phone' ? `<div class="sec" style="margin-top:4px">Recent</div><div class="agrid">${S.recent.map(app).map(tile).join('')}</div><div class="sec">All apps</div>` : ''}${grid}`;
 }
 
@@ -516,7 +518,7 @@ function notifHTML() {
 function paletteItems() {
   const items = [...NAV, ['settings','Settings','settings']].map(([p, l, i]) => ({l: 'Go to ' + l, i, a: 'go', d: {p}}));
   S.devs.slice(0, 50).forEach(d => items.push({l: 'Switch to ' + d.n, i: d.ic, a: 'pickdev', d: {id: d.id}}));
-  [['Ring my phone','ring_volume','ring'],['Take a screenshot of the phone','screenshot','shot'],['Link a device','add_link','link'],['Use the phone as a webcam','videocam','webcam'],['Send a link to the phone','link','sendlink']].forEach(([l, i, a]) => items.push({l, i, a, d: {}}));
+  [['Phone screen full screen','open_in_full','fson'],['Phone screen in its own window','open_in_new','screenapp'],['Ring my phone','ring_volume','ring'],['Take a screenshot of the phone','screenshot','shot'],['Link a device','add_link','link'],['Use the phone as a webcam','videocam','webcam'],['Send a link to the phone','link','sendlink']].forEach(([l, i, a]) => items.push({l, i, a, d: {}}));
   APPS.forEach(a => items.push({l: 'Open ' + a.n, i: a.i, a: 'openapp', d: {id: a.id}}));
   SET.forEach(g => items.push({l: 'Settings › ' + g.n, i: g.i, a: 'sgroupgo', d: {v: g.id}}));
   const q = S.pq.toLowerCase();
@@ -536,13 +538,13 @@ function sidePanel() {
     <div class="sec">Notifications</div>${NOTIFS.slice(0, 3).map(n => `<div class="ncard" style="margin-bottom:6px;background:var(--s2)"><div class="nh">${ico(app(n.a), 'xs')}${esc(app(n.a).n)} · ${n.w}</div><b>${esc(n.t)}</b><span>${esc(n.b)}</span></div>`).join('')}
     <div class="sec">Clipboard</div><div class="ncard" style="background:var(--s2)"><b>Gate code 4821</b><span class="mut">From ${esc(d.n)} · 2 min ago</span></div></aside>`;
 }
-function flHTML(w) {
+function flHTML(w, hh) {
   const pages = {home: homePage, screen: screenPage, apps: appsPage, photos: photosPage, files: filesPage, messages: messagesPage, tools: toolsPage, settings: settingsPage, more: morePage};
   const page = S.linked || S.page === 'settings' ? pages[S.page](w) : onboarding();
-  return `<div class="fl" data-w="${w}" style="position:relative;zoom:${S.text / 100}">
+  return `<div class="fl" data-w="${w}" data-h="${hh || 'n'}" style="position:relative;zoom:${S.text / 100}">
     ${navHTML(w)}
     <div class="main"><div class="mh"><h2>${pageTitle()}</h2>${headerActions()}</div><div class="mb" data-k="mb-${S.page}" data-dropzone="1">${page}</div>${bnavHTML()}</div>
-    ${w === 'xl' ? sidePanel() : ''}
+    ${(w === 'xl' || w === 'xxl') && hh === 'n' ? sidePanel() : ''}
     ${notifHTML()}${viewerHTML()}${modalHTML()}${paletteHTML()}</div>`;
 }
 
@@ -558,6 +560,17 @@ function titlebar(id, title, sub, extra = '') {
   const tl = os === 'mac' ? `<div class="tl"><button class="r" data-a="wclose" data-id="${id}" aria-label="Close"></button><button class="y" data-a="wmin" data-id="${id}" aria-label="Minimize"></button><button class="g" data-a="wmax" data-id="${id}" aria-label="Zoom"></button></div>` : '';
   return `<div class="wt" data-drag-win="${id}">${tl}<span class="ttl" style="${os === 'mac' ? 'justify-content:center' : ''}">${title}${sub ? `<small>${sub}</small>` : ''}</span>${os === 'mac' ? `<span style="width:60px;display:flex;justify-content:flex-end">${extra}</span>` : ''}${ctl}</div>`;
 }
+function screenWin(x, full, W, H) {
+  const w = full ? W : x.w, h = full ? H - 56 : x.h - 38;
+  const s = Math.max(.3, Math.min((w - 16) / (S.land ? 744 : 344), (h - 16) / (S.land ? 344 : 744)));
+  return `<div style="flex:1;display:grid;place-items:center;background:#000">${scaledPhone(s, 'w' + x.id, S.land)}</div>`;
+}
+function mirrorFs() {
+  if (!S.mirrorFs) return '';
+  const [W, H] = dims(), s = Math.min((H - 96) / (S.land ? 344 : 744), (W - 40) / (S.land ? 744 : 344));
+  return `<div class="mfs sf${themeCls()}" style="--p:${S.accent}"><div class="mfsc">${scaledPhone(s, 'f', S.land)}</div>
+    <div class="mfsbar">${[['arrow_back','Back','pback'],['circle','Home','phome'],['crop_square','Recents','toast'],['screen_rotation','Rotate','rotate'],['screenshot','Screenshot','shot'],['keyboard','Keyboard','toast'],['open_in_new','Open as a window','screenapp'],['close_fullscreen','Exit full screen','fsoff']].map(([i, l, a]) => `<button class="ib" data-a="${a}" data-m="${l}" title="${l}" aria-label="${l}">${I(i)}</button>`).join('')}<span class="mut" style="font-size:12px;padding:0 8px">${esc(cur().n)} · Esc to exit</span></div></div>`;
+}
 function mainRect(W, H) {
   if (S.main) return S.main;
   const top = S.os === 'mac' ? 40 : 14, bottom = S.os === 'mac' ? 84 : 66;
@@ -567,16 +580,21 @@ function mainRect(W, H) {
 function deskHTML() {
   const [W, H, mode] = dims(), os = S.os, tc = themeCls(), full = mode !== 'win';
   const r = full ? {x:0, y:0, w:W, h:H} : mainRect(W, H);
-  S.mainH = r.h; const ww = mode === 'tv' ? 'tv' : r.w < 600 ? 's' : r.w < 880 ? 'm' : r.w < 1100 ? 'l' : 'xl';
+  S.mainH = r.h;
+  // layout comes from the space the window has, width and height, never the device type
+  const hh = r.h < 360 ? 'xs' : r.h < 560 ? 'short' : 'n';
+  let ww = mode === 'tv' ? 'tv' : r.w < 600 ? 's' : r.w < 880 ? 'm' : r.w < 1100 ? 'l' : r.w < 1800 ? 'xl' : 'xxl';
+  if (ww === 's' && hh !== 'n' && r.w > r.h) ww = 'm'; // short and wide: navigation moves to the side
+  S.layout = {s:'narrow and tall', m:'medium', l:'wide', xl:'wide', xxl:'very wide', tv:'TV'}[ww] + (hh === 'short' ? ', short' : hh === 'xs' ? ', very short' : '');
   let h = '';
   if (!full && os === 'mac') h += `<div class="menubar"><span class="i f" style="font-size:16px">deployed_code</span><b>FluidLink</b><span>File</span><span>Edit</span><span>View</span><span>Device</span><span>Window</span><span class="r">${I('cast')}${I('wifi')}${I('battery_5_bar')}<span>Mon Dec 21 9:41</span></span></div>`;
   if (!full) h += `<div class="dicons">${S.desktopFiles.map(f => `<button class="dicon">${f.i != null ? `<span class="th" style="background:${thumb(f.i)}"></span>` : I('description', 1)}<span>${esc(f.n)}</span></button>`).join('')}</div>`;
-  if (!S.minimized || full) h += `<section class="w sf${tc}${full ? ' fs' : ''}${S.focus === 'main' ? ' focus' : ''}" data-win="main" style="left:${r.x}px;top:${r.y}px;width:${r.w}px;height:${r.h}px;--p:${S.accent}">${full ? '' : titlebar('main', `<img src="logo.svg" width="18" height="18" alt="">FluidLink`, '')}<div class="wb">${flHTML(ww)}</div></section>`;
+  if (!S.minimized || full) h += `<section class="w sf${tc}${full ? ' fs' : ''}${S.focus === 'main' ? ' focus' : ''}" data-win="main" style="left:${r.x}px;top:${r.y}px;width:${r.w}px;height:${r.h}px;--p:${S.accent}">${full ? '' : titlebar('main', `<img src="logo.svg" width="18" height="18" alt="">FluidLink`, '')}<div class="wb">${flHTML(ww, hh)}</div>${full ? '' : '<span class="rsz" data-resize="main" title="Drag to resize"></span>'}</section>`;
   S.wins.forEach((x, k) => {
     if (x.min) return;
     const a = app(x.app);
     const st = full ? '' : `left:${x.x}px;top:${x.y}px;width:${x.w}px;height:${x.h}px`;
-    h += `<section class="w awin sf${tc}${full ? ' fs' : ''}${S.focus === x.id ? ' focus' : ''}" data-win="${x.id}" style="${st};--p:${S.accent}">${full ? `<div class="ph" style="background:var(--s1)"><button class="ib" data-a="wclose" data-id="${x.id}" aria-label="Back">${I('arrow_back')}</button>${ico(a, 'xs')}<h2 style="font-size:16px">${esc(a.n)}</h2><span class="mut" style="font-size:12px;padding-right:12px">on ${esc(cur().n)}</span></div>` : titlebar(x.id, `${ico(a, 'xs')}${esc(a.n)}`, `<span class="tag">${esc(cur().n)}</span>`, `<button data-a="pin" data-id="${a.id}" aria-label="Pin" title="Pin to ${TB[os]}" style="${os === 'mac' ? 'border:0;background:none;color:var(--mut)' : ''}">${os === 'lin' ? `<span>${I('push_pin', S.pinned.includes(a.id))}</span>` : I('push_pin', S.pinned.includes(a.id))}</button>`)}<div class="wb"><div class="appscr" data-k="aw-${x.id}" style="overflow:auto">${appScreen(x.app)}</div></div>${full ? '' : `<span class="rsz" data-resize="${x.id}"></span>`}</section>`;
+    h += `<section class="w awin sf${tc}${full ? ' fs' : ''}${S.focus === x.id ? ' focus' : ''}" data-win="${x.id}" style="${st};--p:${S.accent}">${full ? `<div class="ph" style="background:var(--s1)"><button class="ib" data-a="wclose" data-id="${x.id}" aria-label="Back">${I('arrow_back')}</button>${ico(a, 'xs')}<h2 style="font-size:16px">${esc(a.n)}</h2><span class="mut" style="font-size:12px;padding-right:12px">on ${esc(cur().n)}</span></div>` : titlebar(x.id, `${ico(a, 'xs')}${esc(a.n)}`, `<span class="tag">${esc(cur().n)}</span>`, `<button data-a="pin" data-id="${a.id}" aria-label="Pin" title="Pin to ${TB[os]}" style="${os === 'mac' ? 'border:0;background:none;color:var(--mut)' : ''}">${os === 'lin' ? `<span>${I('push_pin', S.pinned.includes(a.id))}</span>` : I('push_pin', S.pinned.includes(a.id))}</button>`)}<div class="wb">${x.app === 'screen' ? screenWin(x, full, W, H) : `<div class="appscr" data-k="aw-${x.id}" style="overflow:auto">${appScreen(x.app)}</div>`}</div>${full ? '' : `<span class="rsz" data-resize="${x.id}"></span>`}</section>`;
   });
   if (!full) {
     const pinned = S.pinned.map(app), running = S.wins.map(x => x.app).filter(id => !S.pinned.includes(id)).map(app);
@@ -588,6 +606,7 @@ function deskHTML() {
   }
   if (S.toast) h += `<div class="toast" role="status">${S.toast.m}${(S.toast.acts || []).map(([l, a, v]) => `<button data-a="${a}" data-v="${esc(v || '')}">${l}</button>`).join('')}<button data-a="tclose" aria-label="Dismiss">${I('close')}</button></div>`;
   if (S.call) h += `<div class="call sf${tc}" style="--p:${S.accent}"><div class="who"><span class="av" style="background:hsl(${hue(S.call)} 50% 42%);width:48px;height:48px">${esc(S.call[0])}</span><span style="display:grid"><b>${esc(S.call)}</b><small class="mut">Incoming call · ${esc(cur() ? cur().n : '')}</small></span></div><div class="qa"><button class="btn p" data-a="callans" style="background:var(--ok)">${I('call', 1)}Answer here</button><button class="btn err" data-a="calldecl">${I('call_end', 1)}Decline</button></div><button class="btn t sm" data-a="callmsg" style="justify-self:start">Reply “Can’t talk, I’ll call you back”</button></div>`;
+  h += mirrorFs();
   if (S.dragOver && !full) h += `<div class="dropzone-hint">Drop to save on the desktop</div>`;
   return h;
 }
@@ -606,7 +625,7 @@ function render() {
   desk.style.width = W + 'px'; desk.style.height = H + 'px';
   desk.innerHTML = deskHTML();
   fit();
-  $('#deskCap').textContent = `${{phone:'Linux phone', fold:'Foldable', tablet:'Tablet', laptop:'Laptop', wide:'Wide desktop', tv:'TV'}[S.size]} · ${{win:'Windows', mac:'macOS', lin:'Linux'}[S.os]} · ${W} × ${H}${S.scale < 1 ? ` · shown at ${Math.round(S.scale * 100)}%` : ''}`;
+  $('#deskCap').textContent = `${{phone:'Linux phone', fold:'Foldable', tablet:'Tablet', laptop:'Laptop', wide:'Wide desktop', ultra:'Ultrawide', short:'Short window', split:'Split screen (top half)', tv:'TV'}[S.size]} · ${{win:'Windows', mac:'macOS', lin:'Linux'}[S.os]} · ${W} × ${H} · layout: ${S.layout}${S.scale < 1 ? ` · shown at ${Math.round(S.scale * 100)}%` : ''}`;
   document.querySelectorAll('[data-k]').forEach(e => { const v = keep[e.dataset.k + (e.closest('#phone') ? 'P' : 'D')]; if (v) e.scrollTop = v; });
   if (aid) { const e = document.getElementById(aid); if (e) { e.focus(); try { if (ss != null) e.setSelectionRange(ss, ss); } catch (_) {} } }
   const tb = document.querySelector('.tb'); if (tb) tb.scrollTop = tb.scrollHeight;
@@ -624,14 +643,14 @@ function toast(m, acts) { S.toast = {m, acts}; clearTimeout(tt); tt = setTimeout
 
 /* ---------------- actions ---------------- */
 function openApp(id, fs) {
-  S.recent = [id, ...S.recent.filter(x => x !== id)].slice(0, 6);
+  if (id !== 'screen') S.recent = [id, ...S.recent.filter(x => x !== id)].slice(0, 6);
   const ex = S.wins.find(x => x.app === id);
   if (ex) { ex.min = false; S.focus = ex.id; return; }
   const [W, H, mode] = dims(), n = S.wins.length;
-  const h = Math.min(640, H - (S.os === 'mac' ? 130 : 110)), w = Math.round(h * .5);
+  const h = Math.min(id === 'screen' ? 720 : 640, H - (S.os === 'mac' ? 130 : 110)), w = id === 'screen' ? Math.round((h - 38) * 344 / 744 + 16) : Math.round(h * .5);
   const win = {id: 'w' + Date.now(), app: id, x: Math.max(20, W - w - 40 - n * 36), y: (S.os === 'mac' ? 44 : 20) + n * 30, w, h, min: false};
   S.wins.push(win); S.focus = win.id;
-  if (mode === 'win' && !fs) toast(`${esc(app(id).n)} opened in its own window`, [[`Pin to ${TB[S.os]}`, 'pin', id]]);
+  if (mode === 'win' && !fs) toast(`${esc(app(id).n)} opened in its own window`, S.pinned.includes(id) ? [] : [[`Pin to ${TB[S.os]}`, 'pin', id]]);
 }
 const A = {
   noop() {},
@@ -656,6 +675,10 @@ const A = {
   shot() { S.newPhoto++; toast('Screenshot saved to Photos and copied', [['Open', 'openphoto', String(-S.newPhoto + 0)]]); },
   screenoff() { S.screenOff = !S.screenOff; toast(S.screenOff ? 'The phone’s screen is off. It keeps mirroring here.' : 'The phone’s screen is back on'); },
   popout() { openApp(S.phone.scr === 'app' ? S.phone.app : 'notes'); },
+  fson() { S.mirrorFs = true; S.mirroring = true; },
+  fsoff() { S.mirrorFs = false; },
+  screenapp() { S.mirrorFs = false; S.mirroring = true; openApp('screen'); },
+  screenpin() { A.pin({id:'screen'}); },
   ring() { toast(`Ringing ${esc(cur().n)} at full volume`, [['Stop', 'tclose']]); },
   openapp(d) { S.modal = null; S.palette = false; openApp(d.id); },
   openappfs(d) { S.modal = null; openApp(d.id, true); const x = S.wins.find(w => w.app === d.id); if (x) { x.x = 0; x.y = 0; const [W, H] = dims(); x.w = W; x.h = H - (S.os === 'mac' ? 84 : 52); } },
@@ -775,7 +798,7 @@ document.addEventListener('keydown', e => {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); A.palette(); render(); return; }
   if ((e.ctrlKey || e.metaKey) && e.key === ',') { e.preventDefault(); A.go({p:'settings'}); render(); return; }
   if (S.palette) { const it = paletteItems(); if (e.key === 'ArrowDown') { S.pi = Math.min(it.length - 1, S.pi + 1); render(); e.preventDefault(); } if (e.key === 'ArrowUp') { S.pi = Math.max(0, S.pi - 1); render(); e.preventDefault(); } if (e.key === 'Enter' && it[S.pi]) { e.preventDefault(); const x = it[S.pi]; S.palette = false; A[x.a](x.d); render(); } }
-  if (e.key === 'Escape') { if (S.palette) S.palette = false; else if (S.modal) S.modal = null; else if (S.viewer !== null) S.viewer = null; else if (S.notif) S.notif = false; else if (S.phone.shade) S.phone.shade = false; else if (S.sel.size) S.sel.clear(); render(); }
+  if (e.key === 'Escape') { if (S.mirrorFs) S.mirrorFs = false; else if (S.palette) S.palette = false; else if (S.modal) S.modal = null; else if (S.viewer !== null) S.viewer = null; else if (S.notif) S.notif = false; else if (S.phone.shade) S.phone.shade = false; else if (S.sel.size) S.sel.clear(); render(); }
   if (S.viewer !== null && !S.modal && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) { A.vstep({v: e.key === 'ArrowRight' ? 1 : -1}); render(); }
 });
 $('#size').addEventListener('change', e => { S.size = e.target.value; S.orient = S.size === 'phone' || S.size === 'fold' ? 'port' : 'land'; S.main = null; S.wins.forEach(w => { const [W, H] = dims(); w.h = Math.min(w.h, H - 120); w.w = Math.round(w.h * .5); w.x = Math.max(10, Math.min(w.x, W - w.w - 20)); w.y = Math.min(w.y, 60); }); render(); });
@@ -784,7 +807,7 @@ $('#sim').addEventListener('change', e => { if (e.target.value) sim(e.target.val
 addEventListener('resize', () => { fit(); });
 
 /* window dragging and resizing (in desktop coordinates, so divide by the zoom) */
-let drag = null;
+let drag = null, rq = 0;
 document.addEventListener('pointerdown', e => {
   const h = e.target.closest('[data-drag-win]'), r = e.target.closest('[data-resize]');
   if (h && !e.target.closest('button')) {
@@ -795,7 +818,8 @@ document.addEventListener('pointerdown', e => {
     drag = {o, el, sx:e.clientX, sy:e.clientY, x:o.x, y:o.y, mode:'move'};
     if (S.focus !== id) { S.focus = id; document.querySelectorAll('.w.focus').forEach(w => w.classList.remove('focus')); el.classList.add('focus'); }
   } else if (r) {
-    const o = S.wins.find(w => w.id === r.dataset.resize); const el = r.closest('.w');
+    if (r.dataset.resize === 'main' && !S.main) { const [W, H] = dims(); S.main = {...mainRect(W, H)}; }
+    const o = r.dataset.resize === 'main' ? S.main : S.wins.find(w => w.id === r.dataset.resize); const el = r.closest('.w');
     drag = {o, el, sx:e.clientX, sy:e.clientY, w:o.w, h:o.h, mode:'size'};
   } else {
     const w = e.target.closest('.w'); if (w && w.dataset.win && S.focus !== w.dataset.win) { S.focus = w.dataset.win; document.querySelectorAll('.w.focus').forEach(x => x.classList.remove('focus')); w.classList.add('focus'); }
@@ -805,7 +829,7 @@ document.addEventListener('pointermove', e => {
   if (!drag) return;
   const dx = (e.clientX - drag.sx) / S.scale, dy = (e.clientY - drag.sy) / S.scale;
   if (drag.mode === 'move') { drag.o.x = Math.round(drag.x + dx); drag.o.y = Math.max(0, Math.round(drag.y + dy)); drag.el.style.left = drag.o.x + 'px'; drag.el.style.top = drag.o.y + 'px'; }
-  else { drag.o.w = Math.max(260, Math.round(drag.w + dx)); drag.o.h = Math.max(300, Math.round(drag.h + dy)); drag.el.style.width = drag.o.w + 'px'; drag.el.style.height = drag.o.h + 'px'; }
+  else { const main = drag.o === S.main; drag.o.w = Math.max(main ? 320 : 260, Math.round(drag.w + dx)); drag.o.h = Math.max(main ? 240 : 300, Math.round(drag.h + dy)); if (main) { drag.o.max = 0; if (!rq) rq = requestAnimationFrame(() => { rq = 0; render(); drag && (drag.el = document.querySelector('[data-win="main"]')); }); } else { drag.el.style.width = drag.o.w + 'px'; drag.el.style.height = drag.o.h + 'px'; } }
 });
 document.addEventListener('pointerup', () => { if (drag && drag.mode === 'size') render(); drag = null; });
 

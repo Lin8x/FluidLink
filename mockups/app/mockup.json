@@ -21,7 +21,8 @@
     "Messages: basic texts and calls built in; recommends FluidMessages and hands off to it when installed on both devices.",
     "Any device can link to any device: Android phones and tablets, Linux machines (as a computer or as a phone), Windows and macOS computers, Android TVs.",
     "Approved by Dan on 2026-12-23 (draft 1).",
-    "Built in 0.1.0 (2026-12-23). Also from Dan: full-screen mirroring, and the whole device screen as an app window that can be pinned. Coming later: webcam, hotspot, calls, touchpad, presenter remote, controlling another computer."
+    "Built in 0.1.0 (2026-12-23). Also from Dan: full-screen mirroring, and the whole device screen as an app window that can be pinned. Coming later: webcam, hotspot, calls, touchpad, presenter remote, controlling another computer.",
+    "Draft 3 (2026-12-23, synced into the repo after 0.1.0): screen-size switch for all six window shapes, full-screen mirroring, and the whole device screen as an app window. The 0.1.0 screens already follow these."
   ],
   "superseded_by": null,
   "built": "f7aa6f3"
