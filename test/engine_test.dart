@@ -40,10 +40,14 @@ void main() {
     return at;
   }
 
+  // flutter_test_config.dart starts the widget test binding, which fakes every HTTP
+  // request; these tests talk over real HTTPS.
+  setUpAll(() => HttpOverrides.global = null);
+
   setUp(() async {
     tmp = await Directory.systemTemp.createTemp('fluidlink-test');
-    a = await make('a', 48830);
-    b = await make('b', 48840);
+    a = await make('a', 18830);
+    b = await make('b', 18840);
   });
 
   tearDown(() async {
