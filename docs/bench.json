@@ -1,0 +1,8 @@
+{
+  "android.apk_mb.arm64-v8a": 12.0,
+  "android.apk_mb.armeabi-v7a": 11.8,
+  "android.apk_mb.x86_64": 12.4,
+  "linux.bundle_mb": 33.0,
+  "linux.idle_cpu_pct": 0.0,
+  "linux.idle_ram_mb": 219.0
+}

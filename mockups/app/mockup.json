@@ -23,5 +23,6 @@
     "Approved by Dan on 2026-12-23 (draft 1).",
     "Built in 0.1.0 (2026-12-23). Also from Dan: full-screen mirroring, and the whole device screen as an app window that can be pinned. Coming later: webcam, hotspot, calls, touchpad, presenter remote, controlling another computer."
   ],
-  "superseded_by": null
+  "superseded_by": null,
+  "built": "f7aa6f3"
 }
