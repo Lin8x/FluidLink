@@ -117,7 +117,7 @@ Remove it with `... | bash -s -- --uninstall` or by dragging it to the Trash.
   curl -fsSL https://raw.githubusercontent.com/Lin8x/FluidLink/main/install.sh | bash
   ```
 
-x86-64, with GTK 3. For screen sharing over USB, your system may need Android udev rules
+x86-64, glibc 2.38 or newer (Ubuntu 24.04+, Kubuntu 24.04+, Debian 13, Fedora 39+), GTK 3. For screen sharing over USB, your system may need Android udev rules
 (`android-udev-rules`). Remove it with `... | bash -s -- --uninstall`, or `sudo apt remove fluidlink`.
 
 ### Android

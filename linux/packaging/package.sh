@@ -51,24 +51,40 @@ CONTROL
 dpkg-deb --root-owner-group --build "$d" out/FluidLink-Linux-amd64.deb
 rm -rf "$d"
 
-# AppImage, with libmpv and its libraries inside (linuxdeploy finds them).
+# AppImage. It carries libmpv (the screen video decoder) and only the media libraries libmpv
+# needs, and uses them only on systems that have no libmpv of their own. Everything else (glibc,
+# GTK, GLib, X11/Wayland, graphics and audio drivers) always comes from the system: bundling those
+# breaks on newer systems (0.1.0's AppImage shipped an old libmount and wouldn't start).
 a=$(mktemp -d)/FluidLink.AppDir
-mkdir -p "$a/usr/bin" "$a/usr/lib"
+mkdir -p "$a/usr/bin" "$a/usr/lib/mpv"
 cp -r "$bundle"/. "$a/usr/bin/"
 cp "$desktop" "$a/$id.desktop"
 cp "$icon" "$a/$id.png"
+mpv=$(ldconfig -p | awk '/libmpv.so.2 /{print $NF}' | head -n 1) || true
+if [[ -n "$mpv" ]]; then
+  deps() { ldd "$@" 2>/dev/null | awk '/=> \//{print $3}' | sort -u; }
+  # What the app itself already gets from the system (the GTK stack and friends).
+  deps "$bundle/fluidlink" "$bundle"/lib/*.so | xargs -r -n1 basename | sort -u > "$a/.host"
+  never='^(ld-linux|libc\.|libm\.|libdl\.|libpthread|librt\.|libresolv|libstdc\+\+|libgcc_s|libz\.|libGL|libEGL|libGLX|libGLdispatch|libOpenGL|libgbm|libdrm|libvulkan|libva|libvdpau|libOpenCL|libnvidia|libasound|libpulse|libpipewire|libjack|libX|libxcb|libxkb|libwayland|libdecor|libdbus|libsystemd|libudev|libcap|libselinux|libmount|libblkid|libuuid|libffi|libpcre|libgio|libglib|libgobject|libgmodule|libgtk|libgdk|libatk|libatspi|libcairo|libpango|libharfbuzz|libfreetype|libfontconfig|libexpat|libpng|libjpeg|libtiff|libbrotli|libbz2|liblzma|libzstd|libgcrypt|libgpg-error|libcrypto|libssl|libgnutls|libnettle|libhogweed|libgmp|libp11|libtasn1|libidn|libunistring|libkrb5|libk5crypto|libcom_err|libgssapi|libkeyutils|libapparmor|libacl|libattr|libelf|libLLVM|libSDL2)'
+  cp -L "$mpv" "$a/usr/lib/mpv/"
+  for lib in $(deps "$mpv"); do
+    n=$(basename "$lib")
+    grep -qx "$n" "$a/.host" && continue
+    [[ "$n" =~ $never ]] && continue
+    cp -L "$lib" "$a/usr/lib/mpv/"
+  done
+  rm -f "$a/.host"
+fi
 cat > "$a/AppRun" <<'RUN'
 #!/bin/sh
 here=$(dirname "$(readlink -f "$0")")
-export LD_LIBRARY_PATH="$here/usr/lib:$here/usr/bin/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+# The bundled libmpv only when this system has none (it's only needed for screen sharing).
+if ! /sbin/ldconfig -p 2>/dev/null | grep -q 'libmpv.so.2 ' && ! ldconfig -p 2>/dev/null | grep -q 'libmpv.so.2 '; then
+  export LD_LIBRARY_PATH="$here/usr/lib/mpv${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+fi
 exec "$here/usr/bin/fluidlink" "$@"
 RUN
 chmod +x "$a/AppRun"
-if [[ -n "${LINUXDEPLOY:-}" ]]; then
-  $LINUXDEPLOY --appdir "$a" --library "$(ldconfig -p | awk '/libmpv.so.2 /{print $NF; exit}')" \
-    --exclude-library 'libGL*' --exclude-library 'libEGL*' --exclude-library 'libvulkan*' --exclude-library 'libgtk-3*' \
-    --exclude-library 'libgdk-3*' --exclude-library 'libglib-2*' --exclude-library 'libgio-2*' --exclude-library 'libgobject-2*' > /dev/null
-fi
 tool=${APPIMAGETOOL:-appimagetool}
 ARCH=x86_64 $tool --no-appstream -u "gh-releases-zsync|Lin8x|FluidLink|latest|FluidLink-Linux-x86_64.AppImage.zsync" "$a" out/FluidLink-Linux-x86_64.AppImage
 mv -f ./*.zsync out/ 2>/dev/null || true
