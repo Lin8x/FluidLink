@@ -60,8 +60,7 @@ String agoText(DateTime t) {
 }
 
 final _rnd = Random.secure();
-String randomId([int bytes = 16]) =>
-    List.generate(bytes, (_) => _rnd.nextInt(256).toRadixString(16).padLeft(2, '0')).join();
+String randomId([int bytes = 16]) => List.generate(bytes, (_) => _rnd.nextInt(256).toRadixString(16).padLeft(2, '0')).join();
 
 bool get isDesktop => Platform.isLinux || Platform.isWindows || Platform.isMacOS;
 bool get isPhone => Platform.isAndroid || Platform.isIOS;

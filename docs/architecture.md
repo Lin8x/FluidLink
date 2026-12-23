@@ -1,0 +1,37 @@
+# How FluidLink works
+
+One Flutter app for Windows, macOS, Linux and Android. Every screen is shared; Android's system
+parts are Kotlin in `android/app/src/main/kotlin/`.
+
+| Where | What |
+| --- | --- |
+| `lib/core/engine.dart` | This device, linking (6-digit code), and the connection to each linked device (`PeerConn`: finds its address, long-polls its events, reconnects with backoff). |
+| `lib/core/server.dart` | The HTTPS server every device runs (its own certificate), routes, and the event queue linked devices long-poll. |
+| `lib/core/host.dart` | What this device shares: files, photos, notifications, texts, clipboard, ring, links, media, with the per-device permissions checked on every request. |
+| `lib/core/native.dart` | The channel to Android (`Bridge.kt`): MediaStore, notification listener, SMS, clipboard, ringtone, media sessions, the connection service. |
+| `lib/core/discovery.dart`, `client.dart` | UDP discovery on port 47830; the pinned-certificate HTTPS client and the pairing code. |
+| `lib/core/updates.dart`, `pgp.dart` | In-app updates and the check of `SHA256SUMS.asc` against the release key (Ed25519). |
+| `lib/mirror/` | Screen sharing: `adb.dart`, `scrcpy.dart` (scrcpy server protocol: H.264 video, touch/keys/clipboard control), `mirror_view.dart` (libmpv through media_kit, input mapping), `window_app.dart` (a screen or app in its own window), `manager.dart` (finding the phone over adb, shortcuts). |
+| `lib/ui/` | The screens, built from `mockups/app/`. `layout.dart` holds every breakpoint. |
+
+## Layout
+
+The layout follows the window, never the device: `AdaptiveLayout` turns the window's width and
+height (minus the keyboard) into a `WindowShape` (narrow-tall, medium, wide, very wide, short-wide,
+very short), with every breakpoint in `Breakpoints`. Pages live under one `GlobalKey` in `Shell`, so
+switching shape keeps the open page, scroll positions, selections and typed text.
+
+## Phone side
+
+On Android, `FlApp` starts the Dart side once per process in a cached engine; `LinkService` (a
+connected-device foreground service with the "FluidLink" notification) keeps it running while
+devices are linked, so computers can reach the phone with its screen off.
+
+## Screen sharing
+
+The computer pushes the bundled scrcpy server (`assets/scrcpy/scrcpy-server`, v5.2) to the phone with
+adb and starts it with `raw_stream=true`. The video socket's H.264 goes to libmpv through a local
+relay with low-latency options; input goes back as scrcpy control messages. An app window asks for
+`new_display` and `start_app`, so the app gets its own virtual display that follows the window's size.
+Each window is its own FluidLink process (`--mirror=<device> --app=<package>`), which is what lets
+shortcuts launch it like a native app.

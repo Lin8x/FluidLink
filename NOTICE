@@ -1,0 +1,19 @@
+FluidLink
+Copyright 2026 Lin8x
+
+Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+This product includes:
+
+- scrcpy server (assets/scrcpy/scrcpy-server), version 5.2
+  Copyright (C) 2018 Genymobile, Copyright (C) 2018-2026 Romain Vimont
+  Licensed under the Apache License, Version 2.0
+  https://github.com/Genymobile/scrcpy
+
+- libmpv, through media_kit (desktop builds), for decoding the screen video
+  LGPL-2.1-or-later; https://mpv.io  https://github.com/media-kit/media-kit
+
+- Roboto Flex (assets/fonts), SIL Open Font License 1.1 (assets/fonts/OFL.txt)
+
+Other Dart and Flutter packages are listed, with their licenses, in the app under
+Settings › About and updates › Licenses.

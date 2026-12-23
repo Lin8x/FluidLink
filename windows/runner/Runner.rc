@@ -90,12 +90,12 @@ BEGIN
         BLOCK "040904e4"
         BEGIN
             VALUE "CompanyName", "io.github.lin8x" "\0"
-            VALUE "FileDescription", "fluidlink" "\0"
+            VALUE "FileDescription", "FluidLink" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
             VALUE "InternalName", "fluidlink" "\0"
             VALUE "LegalCopyright", "Copyright (C) 2026 io.github.lin8x. All rights reserved." "\0"
             VALUE "OriginalFilename", "fluidlink.exe" "\0"
-            VALUE "ProductName", "fluidlink" "\0"
+            VALUE "ProductName", "FluidLink" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END

@@ -1,0 +1,23 @@
+# git-cliff: CHANGELOG.md and release notes from Conventional Commits. Don't edit the changelog by hand.
+[changelog]
+header = "# Changelog\n\nEverything that changed in FluidLink, newest first.\n"
+body = """
+{% if version %}## {{ version | trim_start_matches(pat="v") }} ({{ timestamp | date(format="%Y-%m-%d") }}){% else %}## Not released yet{% endif %}
+{% for group, commits in commits | group_by(attribute="group") %}
+### {{ group | upper_first }}
+{% for commit in commits %}- {{ commit.message | split(pat="\n") | first | upper_first }}
+{% endfor %}{% endfor %}
+"""
+trim = true
+
+[git]
+conventional_commits = true
+filter_unconventional = true
+commit_parsers = [
+  { message = "^feat", group = "New" },
+  { message = "^fix", group = "Fixed" },
+  { message = "^perf", group = "Faster" },
+  { message = "^docs", group = "Documentation" },
+  { message = "^(build|ci|chore|test|refactor|style)", skip = true },
+]
+tag_pattern = "v[0-9].*"

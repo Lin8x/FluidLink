@@ -40,7 +40,8 @@ class Adb {
     final exe = Platform.isWindows ? 'adb.exe' : 'adb';
     final dirs = <String>[
       p.join(await _support(), 'platform-tools'),
-      for (final v in ['ANDROID_HOME', 'ANDROID_SDK_ROOT']) if (Platform.environment[v] != null) p.join(Platform.environment[v]!, 'platform-tools'),
+      for (final v in ['ANDROID_HOME', 'ANDROID_SDK_ROOT'])
+        if (Platform.environment[v] != null) p.join(Platform.environment[v]!, 'platform-tools'),
       if (Platform.isLinux) ...[p.join(_home, 'Android', 'Sdk', 'platform-tools'), '/usr/bin', '/usr/local/bin', '/usr/lib/android-sdk/platform-tools'],
       if (Platform.isMacOS) ...[p.join(_home, 'Library', 'Android', 'sdk', 'platform-tools'), '/opt/homebrew/bin', '/usr/local/bin'],
       if (Platform.isWindows) ...[p.join(Platform.environment['LOCALAPPDATA'] ?? '', 'Android', 'Sdk', 'platform-tools')],
@@ -67,7 +68,15 @@ class Adb {
   static Future<ProcessResult> run(List<String> args, {String? serial, Duration timeout = const Duration(seconds: 20)}) async {
     final adb = await find();
     if (adb == null) throw AdbError('Android platform tools aren’t installed yet');
-    final r = await Process.run(adb, [if (serial != null) ...['-s', serial], ...args], stdoutEncoding: utf8, stderrEncoding: utf8).timeout(timeout);
+    final r = await Process.run(
+      adb,
+      [
+        if (serial != null) ...['-s', serial],
+        ...args,
+      ],
+      stdoutEncoding: utf8,
+      stderrEncoding: utf8,
+    ).timeout(timeout);
     return r;
   }
 
@@ -80,7 +89,10 @@ class Adb {
   static Future<Process> start(List<String> args, {String? serial}) async {
     final adb = await find();
     if (adb == null) throw AdbError('Android platform tools aren’t installed yet');
-    return Process.start(adb, [if (serial != null) ...['-s', serial], ...args]);
+    return Process.start(adb, [
+      if (serial != null) ...['-s', serial],
+      ...args,
+    ]);
   }
 
   static Future<List<AdbDevice>> devices() async {
@@ -146,7 +158,11 @@ class Adb {
 
   /// Where the official platform tools download from (Google).
   static String get toolsUrl {
-    final os = Platform.isWindows ? 'windows' : Platform.isMacOS ? 'darwin' : 'linux';
+    final os = Platform.isWindows
+        ? 'windows'
+        : Platform.isMacOS
+        ? 'darwin'
+        : 'linux';
     return 'https://dl.google.com/android/repository/platform-tools-latest-$os.zip';
   }
 }

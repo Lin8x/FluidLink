@@ -89,7 +89,16 @@ class Discovery extends ChangeNotifier {
     final addr = d.address.address;
     final dev = devices[id];
     if (dev == null) {
-      devices[id] = Nearby(id: id, name: '${j['name']}', kind: '${j['kind']}', os: '${j['os']}', port: (j['port'] as num?)?.toInt() ?? kPort, fingerprint: '${j['fp']}', address: addr, seen: DateTime.now());
+      devices[id] = Nearby(
+        id: id,
+        name: '${j['name']}',
+        kind: '${j['kind']}',
+        os: '${j['os']}',
+        port: (j['port'] as num?)?.toInt() ?? kPort,
+        fingerprint: '${j['fp']}',
+        address: addr,
+        seen: DateTime.now(),
+      );
     } else {
       dev
         ..name = '${j['name']}'

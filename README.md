@@ -1,1 +1,240 @@
+<div align="center">
+
+<img src="assets/logo.svg" width="112" alt="FluidLink logo">
+
 # FluidLink
+
+**Your phone and your computers, as one.**
+
+See and control your Android phone from your computer, open its apps in their own windows,<br>
+and grab its photos, files, notifications and texts. No account, no cloud.
+
+[![Latest release](https://img.shields.io/github/v/release/Lin8x/FluidLink?style=for-the-badge&label=release)](https://github.com/Lin8x/FluidLink/releases/latest)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue?style=for-the-badge)](LICENSE)
+[![No account, no cloud](https://img.shields.io/badge/no%20account-no%20cloud-0a84ff?style=for-the-badge)](#security-and-privacy)
+
+[![Downloads](https://img.shields.io/github/downloads/Lin8x/FluidLink/total?style=flat-square)](https://github.com/Lin8x/FluidLink/releases)
+[![CI](https://img.shields.io/github/actions/workflow/status/Lin8x/FluidLink/ci.yml?branch=main&style=flat-square&label=tests)](https://github.com/Lin8x/FluidLink/actions/workflows/ci.yml)
+[![License](https://img.shields.io/github/license/Lin8x/FluidLink?style=flat-square)](LICENSE)
+
+[<img src="docs/images/get-windows.svg" height="56" alt="Get FluidLink for Windows">](#windows)
+[<img src="docs/images/get-mac.svg" height="56" alt="Get FluidLink for macOS">](#mac)
+[<img src="docs/images/get-linux.svg" height="56" alt="Get FluidLink for Linux">](#linux)
+
+[<img src="docs/images/get-android.svg" height="56" alt="Get FluidLink for Android">](#android)
+
+[<img src="docs/images/get-releases.svg" height="56" alt="All releases and downloads">](https://github.com/Lin8x/FluidLink/releases)
+
+</div>
+
+<p align="center"><img src="docs/images/screenshot-devices.png" width="860" alt="FluidLink on a computer, showing a linked phone and laptop (made-up devices)"></p>
+
+**Contents:** [Overview](#overview) · [Features](#features) · [Installation](#installation) ([Windows](#windows), [Mac](#mac), [Linux](#linux), [Android](#android)) · [Linking your devices](#linking-your-devices) · [Screen sharing](#screen-sharing) · [Updating and uninstalling](#updating-and-uninstalling) · [Verifying downloads](#verifying-downloads) · [Security and privacy](#security-and-privacy) · [Coming later](#coming-later) · [Building from source](#building-from-source) · [Documentation](#documentation) · [Contributing](#contributing) · [Security](#security) · [License](#license)
+
+## Overview
+
+FluidLink puts your phone on your computer. Install it on both, link them once with a 6-digit
+code, and from then on the computer can show the phone's screen and use it with the mouse and
+keyboard, open any phone app in a window of its own (pin it to your taskbar, Dock or panel),
+browse the phone's photos and files, see and answer notifications and texts, and share the
+clipboard. You can link several phones, tablets and computers.
+
+Devices talk directly over your Wi-Fi or a VPN like Tailscale, over connections encrypted with
+TLS and pinned to each device's own certificate. There's no account, no server and no tracking.
+
+It's one app for Windows, macOS, Linux and Android, and its layout follows the window: a narrow
+window gets the phone layout, a wide one the full sidebar, on any system.
+
+## Features
+
+- **Screen:** see and control an Android phone or tablet, by USB cable or wireless debugging. Click, scroll and type; Ctrl+V pastes from the computer and Ctrl+C copies back. Full screen (F11) with a small floating toolbar.
+- **The phone as an app:** open its whole screen, or any one of its apps, in a resizable window that keeps the phone's shape. Each app runs on its own virtual screen (Android 10+), so the phone stays free. Add any of them to your app menu and desktop, then pin them like native apps.
+- **Photos:** a live grid (new photos show up within seconds), open any photo in the editor you choose with the edit saved back to the phone as a new version, save to the computer, move, and delete with undo.
+- **Files:** the phone's storage and your computer side by side; drag and drop both ways, open a file in your own app and its saves go back to the phone, edit text files in place, copy, move, rename, and delete with undo.
+- **Notifications:** see the phone's notifications on the computer and reply from there.
+- **Texts:** read and send SMS. For full chats on every device, FluidLink recommends and opens [FluidMessages](https://github.com/Lin8x/FluidMessages).
+- **Tools:** shared clipboard, ring my phone (even on silent), send a link, media controls, battery and storage.
+- **Per-computer permissions on the phone:** choose what each linked computer can use (photos, files, notifications, texts, clipboard, tools).
+- **In-app updates:** checks daily, downloads the update, checks its signature, and installs it.
+
+## Installation
+
+[<img src="docs/images/get-windows.svg" height="60" alt="Get FluidLink for Windows">](#windows)
+[<img src="docs/images/get-mac.svg" height="60" alt="Get FluidLink for macOS">](#mac)
+[<img src="docs/images/get-linux.svg" height="60" alt="Get FluidLink for Linux">](#linux)
+[<img src="docs/images/get-android.svg" height="60" alt="Get FluidLink for Android">](#android)
+
+[<img src="docs/images/get-releases.svg" height="60" alt="All releases and downloads">](https://github.com/Lin8x/FluidLink/releases)
+
+[<img src="docs/images/get-obtainium.svg" height="48" alt="Get it with Obtainium">](#android)
+Homebrew, Scoop, winget, Flathub, Snap, AUR and F-Droid: coming soon (see [Coming later](#coming-later)).
+
+### Windows
+
+[<img src="docs/images/get-github.svg" height="48" alt="Download the Windows installer from GitHub">](https://github.com/Lin8x/FluidLink/releases/latest/download/FluidLink-Windows-x64-Setup.exe)
+[<img src="docs/images/get-command.svg" height="48" alt="Install with one PowerShell command">](#windows)
+
+- Installer (per user, no admin): [FluidLink-Windows-x64-Setup.exe](https://github.com/Lin8x/FluidLink/releases/latest/download/FluidLink-Windows-x64-Setup.exe)
+- Portable, no install: [FluidLink-Windows-x64-Portable.zip](https://github.com/Lin8x/FluidLink/releases/latest/download/FluidLink-Windows-x64-Portable.zip)
+- One line in PowerShell (checks the checksum, and the signature if Gpg4win is installed):
+
+  ```powershell
+  irm https://raw.githubusercontent.com/Lin8x/FluidLink/main/install.ps1 | iex
+  ```
+
+Windows 10 or 11, x64. The installer isn't Authenticode-signed yet, so SmartScreen may say
+"Windows protected your PC": choose **More info › Run anyway**. Run the same command again to
+update; remove it in Settings › Apps or with `-Uninstall`.
+
+### Mac
+
+[<img src="docs/images/get-github.svg" height="48" alt="Download the macOS disk image from GitHub">](https://github.com/Lin8x/FluidLink/releases/latest/download/FluidLink-macOS.dmg)
+[<img src="docs/images/get-command.svg" height="48" alt="Install with one Terminal command">](#mac)
+
+- Disk image (Apple silicon and Intel): [FluidLink-macOS.dmg](https://github.com/Lin8x/FluidLink/releases/latest/download/FluidLink-macOS.dmg)
+- One line in Terminal (checks the signature and checksum, installs into ~/Applications):
+
+  ```bash
+  curl -fsSL https://raw.githubusercontent.com/Lin8x/FluidLink/main/install.sh | bash
+  ```
+
+macOS 12 or newer. It isn't notarized yet (no paid Apple Developer ID), so Gatekeeper blocks the
+first open: right-click FluidLink › **Open**, or allow it in System Settings › Privacy & Security.
+Remove it with `... | bash -s -- --uninstall` or by dragging it to the Trash.
+
+### Linux
+
+[<img src="docs/images/get-appimage.svg" height="48" alt="Download the AppImage">](https://github.com/Lin8x/FluidLink/releases/latest/download/FluidLink-Linux-x86_64.AppImage)
+[<img src="docs/images/get-deb.svg" height="48" alt="Download the .deb package">](https://github.com/Lin8x/FluidLink/releases/latest/download/FluidLink-Linux-amd64.deb)
+[<img src="docs/images/get-command.svg" height="48" alt="Install with one command">](#linux)
+
+- AppImage, any distribution (carries its own video decoder): [FluidLink-Linux-x86_64.AppImage](https://github.com/Lin8x/FluidLink/releases/latest/download/FluidLink-Linux-x86_64.AppImage)
+- Debian, Ubuntu, Mint: [FluidLink-Linux-amd64.deb](https://github.com/Lin8x/FluidLink/releases/latest/download/FluidLink-Linux-amd64.deb)
+- Tarball: [FluidLink-Linux-x86_64.tar.gz](https://github.com/Lin8x/FluidLink/releases/latest/download/FluidLink-Linux-x86_64.tar.gz) (needs libmpv: `libmpv2` or `mpv-libs`)
+- One line, per user, no root (checks the signature and checksum):
+
+  ```bash
+  curl -fsSL https://raw.githubusercontent.com/Lin8x/FluidLink/main/install.sh | bash
+  ```
+
+x86-64, with GTK 3. For screen sharing over USB, your system may need Android udev rules
+(`android-udev-rules`). Remove it with `... | bash -s -- --uninstall`, or `sudo apt remove fluidlink`.
+
+### Android
+
+[<img src="docs/images/get-github.svg" height="48" alt="Download the Android app from GitHub">](https://github.com/Lin8x/FluidLink/releases/latest/download/FluidLink-Android-arm64-v8a.apk)
+[<img src="docs/images/store-obtainium.svg" height="48" alt="Get it with Obtainium">](https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/Lin8x/FluidLink)
+
+- Most phones (64-bit): [FluidLink-Android-arm64-v8a.apk](https://github.com/Lin8x/FluidLink/releases/latest/download/FluidLink-Android-arm64-v8a.apk)
+- Older 32-bit phones: [FluidLink-Android-armeabi-v7a.apk](https://github.com/Lin8x/FluidLink/releases/latest/download/FluidLink-Android-armeabi-v7a.apk)
+- Emulators and x86 tablets: [FluidLink-Android-x86_64.apk](https://github.com/Lin8x/FluidLink/releases/latest/download/FluidLink-Android-x86_64.apk)
+- Obtainium: add `https://github.com/Lin8x/FluidLink`.
+
+Android 8 or newer. Open the APK and allow installing apps from your browser or file manager when
+asked. Texts, notifications and all-files access are asked for only when you turn them on in
+**Set up this phone**. FluidLink isn't on Google Play: it reads texts and notifications, which
+Play's rules don't allow for an app like this.
+
+## Linking your devices
+
+Open FluidLink on both devices, then on either one: **Link** (top right) and pick a way.
+
+1. **Find nearby:** on the same Wi-Fi, the other device shows up by itself. Pick it.
+2. **QR code:** on one device choose **Show QR code**, on the phone **Scan QR code**. Works over a VPN (Tailscale, ZeroTier, WireGuard) or another network. The code is good for 10 minutes and works once.
+3. **Type it in:** the address and port (for example `192.168.1.20:47830` or `my-pc.tail1234.ts.net:47830`), the pairing code, and optionally the fingerprint, each with a Copy button on the other side.
+
+Both screens then show the same **6-digit code**. Check it and approve on the other device. On the
+phone, choose what the computer can use. Rename, test or unlink devices in **Settings › Linked
+devices**; unlinking takes effect right away on both sides.
+
+Firewall: FluidLink uses **TCP and UDP port 47830** on your local network. Over the internet, use a
+VPN and link by address. More in [docs/linking.md](docs/linking.md).
+
+## Screen sharing
+
+Showing and controlling the phone's screen uses Android's own debugging bridge (adb) and the
+open-source [scrcpy](https://github.com/Genymobile/scrcpy) server. You set it up once:
+
+1. On the phone: **Settings › About phone ›** tap **Build number** 7 times.
+2. **Wireless (Android 11+):** **Developer options › Wireless debugging** on, then **Pair device with pairing code**, and type the address and code into FluidLink's **Screen** page.
+   **USB:** **Developer options › USB debugging** on, plug the phone in, and allow the computer.
+3. FluidLink offers to download Google's Android platform tools (about 7 MB) into its own folder if adb isn't installed.
+
+Click and scroll to use the phone; right-click is Back. Your keyboard types on the phone. Press F11
+for full screen.
+
+## Updating and uninstalling
+
+FluidLink checks for updates once a day (with some random delay) and tells you when one is ready:
+**Settings › About and updates**. It downloads the update, checks that `SHA256SUMS` is signed by the
+FluidLink release key and that the file matches it, backs up your settings, then installs it: the
+Windows installer, the macOS app, the AppImage, `.deb` (asks for your password through PolicyKit),
+tarball or Android APK (Android asks you to confirm). You can switch automatic checks off, check
+weekly, download automatically, or get beta versions. Uninstalling is covered under each platform above.
+
+## Verifying downloads
+
+Every release has a `SHA256SUMS` file signed with the FluidLink release key in `SHA256SUMS.asc`.
+
+- Release key: **FluidLink Releases** `<lin8x.github@gmail.com>`, fingerprint
+  **`D7B0 166C 24E8 2FD9 5568 9BE1 F5C0 C909 943F E987`** ([docs/release-key.asc](docs/release-key.asc), keys.openpgp.org)
+- Android signing certificate SHA-256: **`db2ae52ecb6f62a8830f369438293a5d87525273c76aaad6acec4587d7cd7e91`**
+
+```bash
+gpg --import docs/release-key.asc
+gpg --verify SHA256SUMS.asc SHA256SUMS
+sha256sum --ignore-missing -c SHA256SUMS
+```
+
+Step-by-step for every platform: [docs/verify.md](docs/verify.md). The app shows the key and
+the check's result in **Settings › About and updates**.
+
+## Security and privacy
+
+- No account, no cloud, no telemetry. Update checks only ask GitHub for the list of releases.
+- Each device makes its own key and certificate. Linking checks a 6-digit code that a device in the middle can't match (one side commits to its random number first). After that every connection is TLS with the other device's certificate pinned; a changed certificate is refused until you link again.
+- Each linked device has its own secret, compared in constant time. Linking requests are rate-limited and expire.
+- The phone decides what each computer can use, and Android's own prompts guard the screen (debugging), notifications and texts.
+- Deletes from a computer go to FluidLink's trash on the phone first and are kept for 30 days.
+
+Details and the parts of the project standard not done yet (encryption at rest, post-quantum key
+exchange, PIN lock): [SECURITY.md](SECURITY.md). Don't call it audited: nobody has reviewed it yet.
+
+## Coming later
+
+Not in 0.1.0, planned next: phone as webcam, hotspot, calls, touchpad and presenter remote, seeing
+and controlling another computer, Linux and other computers as the "phone" side for screen view
+and notifications, dragging photos straight onto the desktop, package managers (Homebrew,
+Scoop, winget, Flathub, Snap, AUR, F-Droid), an RPM package, iOS and a web version.
+
+## Building from source
+
+```bash
+./scripts/setup.sh      # Flutter packages (and the Linux libraries, with sudo)
+./scripts/dev.sh        # run with hot reload
+./scripts/test.sh       # tests; add --device <adb serial> for the phone end-to-end test
+./scripts/build.sh      # release packages for this computer into out/
+```
+
+Needs Flutter 3.50. See [docs/architecture.md](docs/architecture.md).
+
+## Documentation
+
+- [How it works](docs/architecture.md)
+- [Linking devices and firewall ports](docs/linking.md)
+- [Verifying downloads](docs/verify.md)
+- [Releasing](docs/releasing.md)
+- [Mockups](mockups/README.md)
+
+## Contributing
+
+Issues are welcome. Outside pull requests are reviewed and merged locally into `main`.
+See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Security
+
+Please report security problems privately: see [SECURITY.md](SECURITY.md).
+
+## License
+
+[Apache-2.0](LICENSE). Includes the scrcpy server (Apache-2.0) and uses libmpv (LGPL) on computers; see [NOTICE](NOTICE).

@@ -80,16 +80,16 @@ class _ShellState extends State<Shell> {
   void _changed() => setState(() {});
 
   Widget _page(Place p) => switch (p) {
-        Place.home => const HomePage(),
-        Place.screen => const ScreenPage(),
-        Place.apps => const AppsPage(),
-        Place.photos => const PhotosPage(),
-        Place.files => const FilesPage(),
-        Place.messages => const MessagesPage(),
-        Place.tools => const ToolsPage(),
-        Place.settings => const SettingsPage(),
-        Place.more => const MorePage(),
-      };
+    Place.home => const HomePage(),
+    Place.screen => const ScreenPage(),
+    Place.apps => const AppsPage(),
+    Place.photos => const PhotosPage(),
+    Place.files => const FilesPage(),
+    Place.messages => const MessagesPage(),
+    Place.tools => const ToolsPage(),
+    Place.settings => const SettingsPage(),
+    Place.more => const MorePage(),
+  };
 
   Widget _pages() {
     // Pages are built the first time they're opened, then kept.
@@ -100,7 +100,13 @@ class _ShellState extends State<Shell> {
       child: IndexedStack(
         index: order.indexOf(shell.place),
         sizing: StackFit.expand,
-        children: [for (final p in order) TickerMode(enabled: p == shell.place, child: KeyedSubtree(key: ValueKey(p), child: _built[p]!))],
+        children: [
+          for (final p in order)
+            TickerMode(
+              enabled: p == shell.place,
+              child: KeyedSubtree(key: ValueKey(p), child: _built[p]!),
+            ),
+        ],
       ),
     );
   }
@@ -114,39 +120,47 @@ class _ShellState extends State<Shell> {
   Widget build(BuildContext context) {
     final s = context.shape;
     final pal = context.pal;
-    return Watch(builder: (context) {
-      final c = engine.selected;
-      final body = Column(children: [
-        _Header(place: shell.place),
-        Expanded(child: _pages()),
-      ]);
-      final notifs = s.threePane && shell.notifOpen ? SizedBox(width: Breakpoints.sidePane, child: KeyedSubtree(key: _notifKey, child: const NotifPanel())) : null;
-      return CallbackShortcuts(
-        bindings: {
-          const SingleActivator(LogicalKeyboardKey.keyK, control: true): () => openPalette(context),
-          const SingleActivator(LogicalKeyboardKey.keyK, meta: true): () => openPalette(context),
-        },
-        child: Focus(
-          autofocus: true,
-          child: Scaffold(
-            backgroundColor: pal.bg,
-            body: SafeArea(
-              child: ShapeFade(
-                shape: s,
-                child: s.bottomNav
-                    ? body
-                    : Row(children: [
-                        _SideNav(compact: !s.sidebar, current: shell.place, enabled: (p) => _enabled(p, c)),
-                        Expanded(child: body),
-                        ?notifs,
-                      ]),
+    return Watch(
+      builder: (context) {
+        final c = engine.selected;
+        final body = Column(
+          children: [
+            _Header(place: shell.place),
+            Expanded(child: _pages()),
+          ],
+        );
+        final notifs = s.threePane && shell.notifOpen
+            ? SizedBox(
+                width: Breakpoints.sidePane,
+                child: KeyedSubtree(key: _notifKey, child: const NotifPanel()),
+              )
+            : null;
+        return CallbackShortcuts(
+          bindings: {const SingleActivator(LogicalKeyboardKey.keyK, control: true): () => openPalette(context), const SingleActivator(LogicalKeyboardKey.keyK, meta: true): () => openPalette(context)},
+          child: Focus(
+            autofocus: true,
+            child: Scaffold(
+              backgroundColor: pal.bg,
+              body: SafeArea(
+                child: ShapeFade(
+                  shape: s,
+                  child: s.bottomNav
+                      ? body
+                      : Row(
+                          children: [
+                            _SideNav(compact: !s.sidebar, current: shell.place, enabled: (p) => _enabled(p, c)),
+                            Expanded(child: body),
+                            ?notifs,
+                          ],
+                        ),
+                ),
               ),
+              bottomNavigationBar: s.bottomNav ? _BottomNav(current: shell.place) : null,
             ),
-            bottomNavigationBar: s.bottomNav ? _BottomNav(current: shell.place) : null,
           ),
-        ),
-      );
-    });
+        );
+      },
+    );
   }
 }
 
@@ -163,29 +177,49 @@ class _Header extends StatelessWidget {
     final n = engine.allNotifs.length;
     return Padding(
       padding: EdgeInsets.fromLTRB(s.bottomNav ? 14 : 22, s.short ? 2 : 10, s.bottomNav ? 6 : 14, s.short ? 2 : 6),
-      child: Row(children: [
-        if (s.bottomNav && place == Place.home) ...[const Logo(size: 30), const SizedBox(width: 10)],
-        Expanded(
-          child: Text.rich(
-            TextSpan(children: [
-              TextSpan(text: title, style: TextStyle(fontSize: s.short ? 19 : 24, fontWeight: FontWeight.w600, color: pal.ink)),
-              if (showDev) TextSpan(text: '  ${c.peer.name}', style: TextStyle(fontSize: 14, color: pal.mut, fontWeight: FontWeight.w500)),
-            ]),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
+      child: Row(
+        children: [
+          if (s.bottomNav && place == Place.home) ...[const Logo(size: 30), const SizedBox(width: 10)],
+          Expanded(
+            child: Text.rich(
+              TextSpan(
+                children: [
+                  TextSpan(
+                    text: title,
+                    style: TextStyle(fontSize: s.short ? 19 : 24, fontWeight: FontWeight.w600, color: pal.ink),
+                  ),
+                  if (showDev)
+                    TextSpan(
+                      text: '  ${c.peer.name}',
+                      style: TextStyle(fontSize: 14, color: pal.mut, fontWeight: FontWeight.w500),
+                    ),
+                ],
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
           ),
-        ),
-        IconBtn(Icons.search_rounded, tip: 'Search and commands (Ctrl K)', onTap: () => openPalette(context)),
-        IconBtn(Icons.notifications_rounded, tip: 'Notifications from your devices', on: shell.notifOpen, badge: n, onTap: () {
-          if (s.threePane) {
-            shell.toggleNotifs();
-          } else {
-            showNotifSheet(context);
-          }
-        }),
-        const SizedBox(width: 4),
-        if (s.bottomNav) IconBtn(Icons.add_link_rounded, tip: 'Link a device', onTap: () => openLink(context)) else Btn.p('Link', icon: Icons.add_rounded, small: true, onTap: () => openLink(context)),
-      ]),
+          IconBtn(Icons.search_rounded, tip: 'Search and commands (Ctrl K)', onTap: () => openPalette(context)),
+          IconBtn(
+            Icons.notifications_rounded,
+            tip: 'Notifications from your devices',
+            on: shell.notifOpen,
+            badge: n,
+            onTap: () {
+              if (s.threePane) {
+                shell.toggleNotifs();
+              } else {
+                showNotifSheet(context);
+              }
+            },
+          ),
+          const SizedBox(width: 4),
+          if (s.bottomNav)
+            IconBtn(Icons.add_link_rounded, tip: 'Link a device', onTap: () => openLink(context))
+          else
+            Btn.p('Link', icon: Icons.add_rounded, small: true, onTap: () => openLink(context)),
+        ],
+      ),
     );
   }
 }
@@ -222,21 +256,37 @@ class _SideNav extends StatelessWidget {
                       message: p.label,
                       child: Padding(
                         padding: EdgeInsets.symmetric(vertical: s.short ? 6 : 8),
-                        child: Column(children: [
-                          icon,
-                          if (!s.short) Padding(padding: const EdgeInsets.only(top: 2), child: Text(p.label, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: on ? pal.p2 : pal.mut))),
-                        ]),
+                        child: Column(
+                          children: [
+                            icon,
+                            if (!s.short)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 2),
+                                child: Text(
+                                  p.label,
+                                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: on ? pal.p2 : pal.mut),
+                                ),
+                              ),
+                          ],
+                        ),
                       ),
                     )
                   : SizedBox(
                       height: 44,
-                      child: Row(children: [
-                        const SizedBox(width: 14),
-                        icon,
-                        const SizedBox(width: 14),
-                        Expanded(child: Text(p.label, style: TextStyle(fontWeight: FontWeight.w600, color: on ? pal.p2 : pal.ink))),
-                        if (badge > 0) Text('$badge'),
-                      ]),
+                      child: Row(
+                        children: [
+                          const SizedBox(width: 14),
+                          icon,
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: Text(
+                              p.label,
+                              style: TextStyle(fontWeight: FontWeight.w600, color: on ? pal.p2 : pal.ink),
+                            ),
+                          ),
+                          if (badge > 0) Text('$badge'),
+                        ],
+                      ),
                     ),
             ),
           ),
@@ -247,13 +297,17 @@ class _SideNav extends StatelessWidget {
     return Container(
       width: w,
       color: pal.s1.withValues(alpha: pal.light ? 1 : .55),
-      child: Column(children: [
-        SizedBox(height: s.short ? 4 : 10),
-        if (!compact && c != null) _DeviceSwitch(conn: c) else if (!s.short) const Padding(padding: EdgeInsets.only(bottom: 8), child: Logo(size: 34)),
-        Expanded(child: SingleChildScrollView(child: Column(children: [for (final p in items) item(p)]))),
-        item(Place.settings),
-        SizedBox(height: s.short ? 4 : 10),
-      ]),
+      child: Column(
+        children: [
+          SizedBox(height: s.short ? 4 : 10),
+          if (!compact && c != null) _DeviceSwitch(conn: c) else if (!s.short) const Padding(padding: EdgeInsets.only(bottom: 8), child: Logo(size: 34)),
+          Expanded(
+            child: SingleChildScrollView(child: Column(children: [for (final p in items) item(p)])),
+          ),
+          item(Place.settings),
+          SizedBox(height: s.short ? 4 : 10),
+        ],
+      ),
     );
   }
 }
@@ -273,23 +327,44 @@ class _DeviceSwitch extends StatelessWidget {
         color: pal.s2,
         radius: 16,
         onTap: () => _pickDevice(context),
-        child: Row(children: [
-          Icon(deviceIcon(c.peer.kind, c.peer.os), color: pal.ink),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(c.peer.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w600, color: pal.ink)),
-              Row(children: [Dot(on: c.online), const SizedBox(width: 6), Expanded(child: Mut(sub, size: 12, lines: 1))]),
-            ]),
-          ),
-          Icon(Icons.unfold_more_rounded, color: pal.mut, size: 20),
-        ]),
+        child: Row(
+          children: [
+            Icon(deviceIcon(c.peer.kind, c.peer.os), color: pal.ink),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    c.peer.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontWeight: FontWeight.w600, color: pal.ink),
+                  ),
+                  Row(
+                    children: [
+                      Dot(on: c.online),
+                      const SizedBox(width: 6),
+                      Expanded(child: Mut(sub, size: 12, lines: 1)),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            Icon(Icons.unfold_more_rounded, color: pal.mut, size: 20),
+          ],
+        ),
       ),
     );
   }
 
   void _pickDevice(BuildContext context) {
-    showSheet(context, (c) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+    showSheet(
+      context,
+      (c) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
           const SheetTitle('Your devices'),
           for (final d in engine.linked)
             Tile(
@@ -303,11 +378,17 @@ class _DeviceSwitch extends StatelessWidget {
                 Navigator.of(c).pop();
               },
             ),
-          Tile(icon: Icons.add_rounded, title: 'Link a device', onTap: () {
-            Navigator.of(c).pop();
-            openLink(context);
-          }),
-        ]));
+          Tile(
+            icon: Icons.add_rounded,
+            title: 'Link a device',
+            onTap: () {
+              Navigator.of(c).pop();
+              openLink(context);
+            },
+          ),
+        ],
+      ),
+    );
   }
 }
 
@@ -326,7 +407,14 @@ class _BottomNav extends StatelessWidget {
       selectedIndex: sel,
       height: 68,
       onDestinationSelected: (i) => shell.go(items[i]),
-      destinations: [for (final p in items) NavigationDestination(icon: Icon(p.icon, color: pal.mut), selectedIcon: Icon(p.icon, color: pal.p2), label: p.label)],
+      destinations: [
+        for (final p in items)
+          NavigationDestination(
+            icon: Icon(p.icon, color: pal.mut),
+            selectedIcon: Icon(p.icon, color: pal.p2),
+            label: p.label,
+          ),
+      ],
     );
   }
 }
@@ -335,9 +423,12 @@ class _BottomNav extends StatelessWidget {
 class MorePage extends StatelessWidget {
   const MorePage({super.key});
   @override
-  Widget build(BuildContext context) => ListView(padding: pagePad(context), children: [
-        for (final p in [Place.files, Place.messages, Place.tools, Place.settings]) Tile(icon: p.icon, title: p.label, trailing: const Icon(Icons.chevron_right_rounded), onTap: () => shell.go(p)),
-      ]);
+  Widget build(BuildContext context) => ListView(
+    padding: pagePad(context),
+    children: [
+      for (final p in [Place.files, Place.messages, Place.tools, Place.settings]) Tile(icon: p.icon, title: p.label, trailing: const Icon(Icons.chevron_right_rounded), onTap: () => shell.go(p)),
+    ],
+  );
 }
 
 // ------------------------------------------------------------------ command palette
@@ -355,18 +446,36 @@ void openPalette(BuildContext context) {
     (Icons.system_update_rounded, 'Check for updates', () => updates.check(manual: true)),
   ];
   final ctl = TextEditingController();
-  showSheet(context, (c) => StatefulBuilder(builder: (c, set) {
+  showSheet(
+    context,
+    (c) => StatefulBuilder(
+      builder: (c, set) {
         final q = ctl.text.toLowerCase();
         final list = items.where((i) => i.$2.toLowerCase().contains(q)).toList();
-        return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          SearchField(hint: 'Search commands', controller: ctl, maxWidth: 600, onChanged: (_) => set(() {})),
-          const SizedBox(height: 8),
-          for (final i in list.take(12))
-            Tile(icon: i.$1, title: i.$2, onTap: () {
-              Navigator.of(c).pop();
-              i.$3();
-            }),
-          if (list.isEmpty) const Padding(padding: EdgeInsets.all(16), child: Mut('Nothing matches', align: TextAlign.center)),
-        ]);
-      }), maxWidth: 560);
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SearchField(hint: 'Search commands', controller: ctl, maxWidth: 600, onChanged: (_) => set(() {})),
+            const SizedBox(height: 8),
+            for (final i in list.take(12))
+              Tile(
+                icon: i.$1,
+                title: i.$2,
+                onTap: () {
+                  Navigator.of(c).pop();
+                  i.$3();
+                },
+              ),
+            if (list.isEmpty)
+              const Padding(
+                padding: EdgeInsets.all(16),
+                child: Mut('Nothing matches', align: TextAlign.center),
+              ),
+          ],
+        );
+      },
+    ),
+    maxWidth: 560,
+  );
 }

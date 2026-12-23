@@ -45,31 +45,38 @@ class _FilesPageState extends State<FilesPage> {
   bool showLocal = false; // on one-pane windows
 
   @override
-  Widget build(BuildContext context) => Watch(builder: (context) {
-        final c = engine.selected;
-        if (c == null) return const Empty(icon: Icons.folder_rounded, title: 'No device linked yet');
-        final pal = context.pal;
-        final dev = _Pane(key: devKey, conn: c, other: localKey);
-        final local = isDesktop ? _Pane(key: localKey, conn: null, other: devKey) : null;
-        if (local != null && context.shape.twoPane) {
-          return Padding(
-            padding: EdgeInsets.fromLTRB(pagePad(context).left, 0, pagePad(context).right, pagePad(context).bottom),
-            child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+  Widget build(BuildContext context) => Watch(
+    builder: (context) {
+      final c = engine.selected;
+      if (c == null) return const Empty(icon: Icons.folder_rounded, title: 'No device linked yet');
+      final pal = context.pal;
+      final dev = _Pane(key: devKey, conn: c, other: localKey);
+      final local = isDesktop ? _Pane(key: localKey, conn: null, other: devKey) : null;
+      if (local != null && context.shape.twoPane) {
+        return Padding(
+          padding: EdgeInsets.fromLTRB(pagePad(context).left, 0, pagePad(context).right, pagePad(context).bottom),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
               Expanded(child: dev),
               const SizedBox(width: 12),
               Expanded(child: local),
-            ]),
-          );
-        }
-        return Column(children: [
+            ],
+          ),
+        );
+      }
+      return Column(
+        children: [
           if (local != null)
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
-              child: Row(children: [
-                Pill(c.peer.name, icon: deviceIcon(c.peer.kind), on: !showLocal, onTap: () => setState(() => showLocal = false)),
-                const SizedBox(width: 8),
-                Pill('This computer', icon: Icons.computer_rounded, on: showLocal, onTap: () => setState(() => showLocal = true)),
-              ]),
+              child: Row(
+                children: [
+                  Pill(c.peer.name, icon: deviceIcon(c.peer.kind), on: !showLocal, onTap: () => setState(() => showLocal = false)),
+                  const SizedBox(width: 8),
+                  Pill('This computer', icon: Icons.computer_rounded, on: showLocal, onTap: () => setState(() => showLocal = true)),
+                ],
+              ),
             ),
           Expanded(
             child: Padding(
@@ -80,8 +87,10 @@ class _FilesPageState extends State<FilesPage> {
           ),
           if (local == null) Mut('Your computer’s files show up next to ${c.peer.name}’s in FluidLink on the computer.', size: 12),
           SizedBox(height: pal.light ? 0 : 0),
-        ]);
-      });
+        ],
+      );
+    },
+  );
 }
 
 class _Pane extends StatefulWidget {
@@ -208,13 +217,31 @@ class _PaneState extends State<_Pane> {
     }
     final ctl = TextEditingController(text: text);
     if (!mounted) return;
-    final save = await Navigator.of(context).push<bool>(fade(Scaffold(
-      appBar: AppBar(title: Text(e.name), actions: [Padding(padding: const EdgeInsets.only(right: 12), child: Builder(builder: (c) => Btn.p('Save', small: true, onTap: () => Navigator.of(c).pop(true))))]),
-      body: Padding(
-        padding: const EdgeInsets.all(12),
-        child: TextField(controller: ctl, expands: true, maxLines: null, style: const TextStyle(fontFamily: 'monospace', fontSize: 15), decoration: const InputDecoration(border: InputBorder.none)),
+    final save = await Navigator.of(context).push<bool>(
+      fade(
+        Scaffold(
+          appBar: AppBar(
+            title: Text(e.name),
+            actions: [
+              Padding(
+                padding: const EdgeInsets.only(right: 12),
+                child: Builder(builder: (c) => Btn.p('Save', small: true, onTap: () => Navigator.of(c).pop(true))),
+              ),
+            ],
+          ),
+          body: Padding(
+            padding: const EdgeInsets.all(12),
+            child: TextField(
+              controller: ctl,
+              expands: true,
+              maxLines: null,
+              style: const TextStyle(fontFamily: 'monospace', fontSize: 15),
+              decoration: const InputDecoration(border: InputBorder.none),
+            ),
+          ),
+        ),
       ),
-    )));
+    );
     if (save != true) return;
     await _act(() async {
       if (remote) {
@@ -260,7 +287,12 @@ class _PaneState extends State<_Pane> {
       Map? r;
       await _act(() async => r = await c.post('/v1/fs/op', {'op': 'delete', 'paths': names.map(_abs).toList()}) as Map);
       if (r != null && mounted) {
-        snack(context, 'Deleted ${names.length}. Kept in FluidLink’s trash on ${c.peer.name} for 30 days.', action: 'Undo', onAction: () => _act(() => c.post('/v1/fs/op', {'op': 'restore', 'trashed': r!['trashed']})));
+        snack(
+          context,
+          'Deleted ${names.length}. Kept in FluidLink’s trash on ${c.peer.name} for 30 days.',
+          action: 'Undo',
+          onAction: () => _act(() => c.post('/v1/fs/op', {'op': 'restore', 'trashed': r!['trashed']})),
+        );
       }
     } else {
       if (!await confirm(context, 'Delete ${names.length == 1 ? names.first : '${names.length} items'}?', 'They’re removed from this computer.', yes: 'Delete', danger: true)) return;
@@ -357,21 +389,31 @@ class _PaneState extends State<_Pane> {
         f();
       }
 
-      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-        SheetTitle(names.length == 1 ? e.name : '${names.length} items'),
-        if (names.length == 1) Tile(icon: Icons.open_in_new_rounded, title: e.dir ? 'Open folder' : 'Open', onTap: () => go(() => open(e))),
-        if (names.length == 1 && !e.dir && _textExt.contains(ext) && e.size < 2 << 20) Tile(icon: Icons.edit_note_rounded, title: 'Edit here', onTap: () => go(() => editText(e))),
-        if (isDesktop && widget.other.currentState != null)
-          Tile(icon: remote ? Icons.download_rounded : Icons.upload_rounded, title: remote ? 'Copy to this computer' : 'Copy to ${widget.other.currentState!.title}', onTap: () => go(() {
-                setState(() => sel
-                  ..clear()
-                  ..addAll(names));
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SheetTitle(names.length == 1 ? e.name : '${names.length} items'),
+          if (names.length == 1) Tile(icon: Icons.open_in_new_rounded, title: e.dir ? 'Open folder' : 'Open', onTap: () => go(() => open(e))),
+          if (names.length == 1 && !e.dir && _textExt.contains(ext) && e.size < 2 << 20) Tile(icon: Icons.edit_note_rounded, title: 'Edit here', onTap: () => go(() => editText(e))),
+          if (isDesktop && widget.other.currentState != null)
+            Tile(
+              icon: remote ? Icons.download_rounded : Icons.upload_rounded,
+              title: remote ? 'Copy to this computer' : 'Copy to ${widget.other.currentState!.title}',
+              onTap: () => go(() {
+                setState(
+                  () => sel
+                    ..clear()
+                    ..addAll(names),
+                );
                 sendSelectedToOther();
-              })),
-        Tile(icon: Icons.drive_file_move_rounded, title: 'Move to…', onTap: () => go(() => moveOnDevice(names))),
-        if (names.length == 1) Tile(icon: Icons.drive_file_rename_outline_rounded, title: 'Rename', onTap: () => go(() => rename(e))),
-        Tile(icon: Icons.delete_rounded, title: 'Delete', onTap: () => go(() => delete(names))),
-      ]);
+              }),
+            ),
+          Tile(icon: Icons.drive_file_move_rounded, title: 'Move to…', onTap: () => go(() => moveOnDevice(names))),
+          if (names.length == 1) Tile(icon: Icons.drive_file_rename_outline_rounded, title: 'Rename', onTap: () => go(() => rename(e))),
+          Tile(icon: Icons.delete_rounded, title: 'Delete', onTap: () => go(() => delete(names))),
+        ],
+      );
     });
   }
 
@@ -385,7 +427,14 @@ class _PaneState extends State<_Pane> {
         path = '';
         if (c.online) afterBuild(load);
       }
-      if (!c.online) return Box(child: Empty(icon: Icons.cloud_off_rounded, title: '${c.peer.name} is offline', actions: [Btn('Reconnect', onTap: c.poke)]));
+      if (!c.online)
+        return Box(
+          child: Empty(
+            icon: Icons.cloud_off_rounded,
+            title: '${c.peer.name} is offline',
+            actions: [Btn('Reconnect', onTap: c.poke)],
+          ),
+        );
     } else if (_for == null) {
       _for = 'local';
       afterBuild(load);
@@ -393,41 +442,84 @@ class _PaneState extends State<_Pane> {
     final shown = q.isEmpty ? items : items.where((e) => e.name.toLowerCase().contains(q.toLowerCase())).toList();
     final header = Padding(
       padding: const EdgeInsets.fromLTRB(10, 8, 6, 4),
-      child: Row(children: [
-        Icon(remote ? deviceIcon(widget.conn!.peer.kind) : Icons.computer_rounded, color: pal.p2, size: 20),
-        const SizedBox(width: 8),
-        Expanded(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w600, color: pal.ink))),
-        if (free > 0) Mut('${sizeText(free)} free', size: 12),
-        IconBtn(Icons.create_new_folder_rounded, tip: 'New folder', onTap: newFolder),
-        IconBtn(hidden ? Icons.visibility_rounded : Icons.visibility_off_rounded, tip: hidden ? 'Hide hidden files' : 'Show hidden files', onTap: () {
-          hidden = !hidden;
-          load();
-        }),
-        IconBtn(Icons.refresh_rounded, tip: 'Refresh', onTap: load),
-      ]),
+      child: Row(
+        children: [
+          Icon(remote ? deviceIcon(widget.conn!.peer.kind) : Icons.computer_rounded, color: pal.p2, size: 20),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontWeight: FontWeight.w600, color: pal.ink),
+            ),
+          ),
+          if (free > 0) Mut('${sizeText(free)} free', size: 12),
+          IconBtn(Icons.create_new_folder_rounded, tip: 'New folder', onTap: newFolder),
+          IconBtn(
+            hidden ? Icons.visibility_rounded : Icons.visibility_off_rounded,
+            tip: hidden ? 'Hide hidden files' : 'Show hidden files',
+            onTap: () {
+              hidden = !hidden;
+              load();
+            },
+          ),
+          IconBtn(Icons.refresh_rounded, tip: 'Refresh', onTap: load),
+        ],
+      ),
     );
     final crumbRow = SizedBox(
       height: 36,
-      child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 6), children: [
-        IconBtn(Icons.arrow_upward_rounded, tip: 'Up', onTap: up),
-        TextButton(onPressed: () => load(remote ? '' : p.rootPrefix(path).isEmpty ? '/' : p.rootPrefix(path)), child: Text(remote ? 'Storage' : (p.rootPrefix(path).isEmpty ? '/' : p.rootPrefix(path)))),
-        for (var i = (remote ? 0 : 1); i < crumbs.length; i++) ...[
-          Icon(Icons.chevron_right_rounded, size: 18, color: pal.mut),
-          TextButton(onPressed: () => load(remote ? crumbs.take(i + 1).join('/') : p.joinAll(crumbs.take(i + 1))), child: Text(crumbs[i])),
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 6),
+        children: [
+          IconBtn(Icons.arrow_upward_rounded, tip: 'Up', onTap: up),
+          TextButton(
+            onPressed: () => load(
+              remote
+                  ? ''
+                  : p.rootPrefix(path).isEmpty
+                  ? '/'
+                  : p.rootPrefix(path),
+            ),
+            child: Text(remote ? 'Storage' : (p.rootPrefix(path).isEmpty ? '/' : p.rootPrefix(path))),
+          ),
+          for (var i = (remote ? 0 : 1); i < crumbs.length; i++) ...[
+            Icon(Icons.chevron_right_rounded, size: 18, color: pal.mut),
+            TextButton(onPressed: () => load(remote ? crumbs.take(i + 1).join('/') : p.joinAll(crumbs.take(i + 1))), child: Text(crumbs[i])),
+          ],
         ],
-      ]),
+      ),
     );
     final selBar = sel.isEmpty
-        ? Padding(padding: const EdgeInsets.fromLTRB(8, 2, 8, 6), child: SearchField(hint: 'Filter this folder', maxWidth: 2000, onChanged: (v) => setState(() => q = v)))
+        ? Padding(
+            padding: const EdgeInsets.fromLTRB(8, 2, 8, 6),
+            child: SearchField(hint: 'Filter this folder', maxWidth: 2000, onChanged: (v) => setState(() => q = v)),
+          )
         : Padding(
             padding: const EdgeInsets.fromLTRB(8, 2, 8, 6),
-            child: Wrap(spacing: 6, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
-              IconBtn(Icons.close_rounded, tip: 'Clear selection', onTap: () => setState(sel.clear)),
-              Text('${sel.length} selected', style: TextStyle(color: pal.ink, fontWeight: FontWeight.w600)),
-              if (isDesktop && widget.other.currentState != null) Btn(remote ? 'Copy to computer' : 'Copy to ${widget.other.currentState!.title}', small: true, icon: remote ? Icons.download_rounded : Icons.upload_rounded, onTap: sendSelectedToOther),
-              Btn('Move', small: true, onTap: () => moveOnDevice(sel.toList())),
-              Btn('Delete', small: true, kind: BtnKind.danger, onTap: () => delete(sel.toList())),
-            ]),
+            child: Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                IconBtn(Icons.close_rounded, tip: 'Clear selection', onTap: () => setState(sel.clear)),
+                Text(
+                  '${sel.length} selected',
+                  style: TextStyle(color: pal.ink, fontWeight: FontWeight.w600),
+                ),
+                if (isDesktop && widget.other.currentState != null)
+                  Btn(
+                    remote ? 'Copy to computer' : 'Copy to ${widget.other.currentState!.title}',
+                    small: true,
+                    icon: remote ? Icons.download_rounded : Icons.upload_rounded,
+                    onTap: sendSelectedToOther,
+                  ),
+                Btn('Move', small: true, onTap: () => moveOnDevice(sel.toList())),
+                Btn('Delete', small: true, kind: BtnKind.danger, onTap: () => delete(sel.toList())),
+              ],
+            ),
           );
     Widget row(Entry e) {
       final on = sel.contains(e.name);
@@ -438,9 +530,18 @@ class _PaneState extends State<_Pane> {
               FileKind.image => Icons.image_rounded,
               FileKind.video => Icons.movie_rounded,
               FileKind.audio => Icons.audio_file_rounded,
-              _ => ext == '.pdf' ? Icons.picture_as_pdf_rounded : _textExt.contains(ext) ? Icons.description_rounded : Icons.insert_drive_file_rounded,
+              _ =>
+                ext == '.pdf'
+                    ? Icons.picture_as_pdf_rounded
+                    : _textExt.contains(ext)
+                    ? Icons.description_rounded
+                    : Icons.insert_drive_file_rounded,
             };
-      final color = e.dir ? const Color(0xFFFFCA28) : ext == '.pdf' ? const Color(0xFFFF5A4F) : pal.mut;
+      final color = e.dir
+          ? const Color(0xFFFFCA28)
+          : ext == '.pdf'
+          ? const Color(0xFFFF5A4F)
+          : pal.mut;
       final tile = Tile(
         lead: Icon(icon, color: color),
         title: e.name,
@@ -462,7 +563,14 @@ class _PaneState extends State<_Pane> {
         child: isDesktop
             ? Draggable<DragFiles>(
                 data: DragFiles(remote, names.map(_abs).toList()),
-                feedback: Material(color: pal.p, borderRadius: BorderRadius.circular(12), child: Padding(padding: const EdgeInsets.all(10), child: Text(names.length == 1 ? e.name : '${names.length} items', style: TextStyle(color: pal.onP)))),
+                feedback: Material(
+                  color: pal.p,
+                  borderRadius: BorderRadius.circular(12),
+                  child: Padding(
+                    padding: const EdgeInsets.all(10),
+                    child: Text(names.length == 1 ? e.name : '${names.length} items', style: TextStyle(color: pal.onP)),
+                  ),
+                ),
                 childWhenDragging: Opacity(opacity: .5, child: tile),
                 child: tile,
               )
@@ -470,29 +578,50 @@ class _PaneState extends State<_Pane> {
       );
     }
 
-    Widget body = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      header,
-      crumbRow,
-      selBar,
-      Expanded(
-        child: error != null
-            ? Empty(icon: error!.contains('doesn’t share') ? Icons.lock_rounded : Icons.error_outline_rounded, title: error!.contains('doesn’t share') ? 'Files aren’t shared' : 'Couldn’t open this folder', text: error, actions: [Btn('Try again', onTap: load)])
-            : loading && items.isEmpty
-                ? const Center(child: CircularProgressIndicator())
-                : shown.isEmpty
-                    ? Empty(icon: Icons.folder_open_rounded, title: q.isEmpty ? 'Empty folder' : 'Nothing matches', text: isDesktop ? 'Drop files here to copy them.' : null)
-                    : ListView.builder(key: PageStorageKey('files-$remote'), padding: const EdgeInsets.fromLTRB(4, 0, 4, 12), itemCount: shown.length, itemBuilder: (c, i) => row(shown[i])),
-      ),
-    ]);
+    Widget body = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        header,
+        crumbRow,
+        selBar,
+        Expanded(
+          child: error != null
+              ? Empty(
+                  icon: error!.contains('doesn’t share') ? Icons.lock_rounded : Icons.error_outline_rounded,
+                  title: error!.contains('doesn’t share') ? 'Files aren’t shared' : 'Couldn’t open this folder',
+                  text: error,
+                  actions: [Btn('Try again', onTap: load)],
+                )
+              : loading && items.isEmpty
+              ? const Center(child: CircularProgressIndicator())
+              : shown.isEmpty
+              ? Empty(icon: Icons.folder_open_rounded, title: q.isEmpty ? 'Empty folder' : 'Nothing matches', text: isDesktop ? 'Drop files here to copy them.' : null)
+              : ListView.builder(key: PageStorageKey('files-$remote'), padding: const EdgeInsets.fromLTRB(4, 0, 4, 12), itemCount: shown.length, itemBuilder: (c, i) => row(shown[i])),
+        ),
+      ],
+    );
     // Drops from the other pane, and (on the device side) from the computer's own file manager.
     final content = body;
     body = DragTarget<DragFiles>(
       onWillAcceptWithDetails: (d) => d.data.fromDevice != remote,
       onAcceptWithDetails: (d) => receive(d.data),
-      builder: (c, cand, _) => Stack(children: [
-        Positioned.fill(child: content),
-        if (cand.isNotEmpty || dropping) Positioned.fill(child: IgnorePointer(child: Container(decoration: BoxDecoration(borderRadius: BorderRadius.circular(20), border: Border.all(color: pal.p, width: 3), color: pal.p.withValues(alpha: .08))))),
-      ]),
+      builder: (c, cand, _) => Stack(
+        children: [
+          Positioned.fill(child: content),
+          if (cand.isNotEmpty || dropping)
+            Positioned.fill(
+              child: IgnorePointer(
+                child: Container(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: pal.p, width: 3),
+                    color: pal.p.withValues(alpha: .08),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
     );
     if (isDesktop && remote) {
       body = DropTarget(
@@ -505,7 +634,11 @@ class _PaneState extends State<_Pane> {
         child: body,
       );
     }
-    return Container(decoration: BoxDecoration(color: pal.s1, borderRadius: BorderRadius.circular(20)), clipBehavior: Clip.antiAlias, child: body);
+    return Container(
+      decoration: BoxDecoration(color: pal.s1, borderRadius: BorderRadius.circular(20)),
+      clipBehavior: Clip.antiAlias,
+      child: body,
+    );
   }
 }
 

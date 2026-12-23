@@ -38,14 +38,14 @@ class Perms {
   Perms({this.photos = true, this.files = true, this.notifications = true, this.messages = true, this.clipboard = true, this.tools = true, Set<String>? mutedApps}) : mutedApps = mutedApps ?? {};
 
   bool allows(String cap) => switch (cap) {
-        'photos' => photos,
-        'files' => files,
-        'notifications' => notifications,
-        'messages' => messages,
-        'clipboard' => clipboard,
-        'tools' => tools,
-        _ => true,
-      };
+    'photos' => photos,
+    'files' => files,
+    'notifications' => notifications,
+    'messages' => messages,
+    'clipboard' => clipboard,
+    'tools' => tools,
+    _ => true,
+  };
 
   void set(String cap, bool on) {
     switch (cap) {
@@ -68,8 +68,14 @@ class Perms {
   static Perms fromJson(Map? j) => j == null
       ? Perms()
       : Perms(
-          photos: j['photos'] ?? true, files: j['files'] ?? true, notifications: j['notifications'] ?? true, messages: j['messages'] ?? true,
-          clipboard: j['clipboard'] ?? true, tools: j['tools'] ?? true, mutedApps: Set<String>.from(j['muted'] ?? const []));
+          photos: j['photos'] ?? true,
+          files: j['files'] ?? true,
+          notifications: j['notifications'] ?? true,
+          messages: j['messages'] ?? true,
+          clipboard: j['clipboard'] ?? true,
+          tools: j['tools'] ?? true,
+          mutedApps: Set<String>.from(j['muted'] ?? const []),
+        );
 }
 
 /// A device this one has checked a code with. Both sides keep the same shared key.
@@ -87,22 +93,52 @@ class Peer {
   String? model; // Android model, used to find it over adb
   String? adbSerial; // last adb serial that matched it
 
-  Peer({required this.id, required this.name, required this.kind, required this.os, required this.fingerprint, required this.secret, this.port = 47830, List<String>? addresses, this.lastSeen, Perms? perms, this.model, this.adbSerial})
-      : addresses = addresses ?? [],
-        perms = perms ?? Perms();
+  Peer({
+    required this.id,
+    required this.name,
+    required this.kind,
+    required this.os,
+    required this.fingerprint,
+    required this.secret,
+    this.port = 47830,
+    List<String>? addresses,
+    this.lastSeen,
+    Perms? perms,
+    this.model,
+    this.adbSerial,
+  }) : addresses = addresses ?? [],
+       perms = perms ?? Perms();
 
   bool get phoneLike => kind == 'phone' || kind == 'tablet';
 
   Map<String, dynamic> toJson() => {
-        'id': id, 'name': name, 'kind': kind, 'os': os, 'fp': fingerprint, 'secret': secret, 'port': port,
-        'addresses': addresses, 'lastSeen': lastSeen?.toIso8601String(), 'perms': perms.toJson(), 'model': model, 'adb': adbSerial,
-      };
+    'id': id,
+    'name': name,
+    'kind': kind,
+    'os': os,
+    'fp': fingerprint,
+    'secret': secret,
+    'port': port,
+    'addresses': addresses,
+    'lastSeen': lastSeen?.toIso8601String(),
+    'perms': perms.toJson(),
+    'model': model,
+    'adb': adbSerial,
+  };
   static Peer fromJson(Map j) => Peer(
-        id: j['id'], name: j['name'], kind: j['kind'] ?? 'computer', os: j['os'] ?? '', fingerprint: j['fp'], secret: j['secret'],
-        port: j['port'] ?? 47830, addresses: List<String>.from(j['addresses'] ?? const []),
-        lastSeen: j['lastSeen'] == null ? null : DateTime.tryParse(j['lastSeen']),
-        perms: Perms.fromJson(j['perms']), model: j['model'], adbSerial: j['adb'],
-      );
+    id: j['id'],
+    name: j['name'],
+    kind: j['kind'] ?? 'computer',
+    os: j['os'] ?? '',
+    fingerprint: j['fp'],
+    secret: j['secret'],
+    port: j['port'] ?? 47830,
+    addresses: List<String>.from(j['addresses'] ?? const []),
+    lastSeen: j['lastSeen'] == null ? null : DateTime.tryParse(j['lastSeen']),
+    perms: Perms.fromJson(j['perms']),
+    model: j['model'],
+    adbSerial: j['adb'],
+  );
 }
 
 class ThemeSettings {
@@ -118,8 +154,14 @@ class ThemeSettings {
 
   Map<String, dynamic> toJson() => {'wall': wall, 'preset': preset, 'p': primary, 'aq': second, 'corners': corners, 'text': textScale, 'calm': calm};
   static ThemeSettings fromJson(Map j) => ThemeSettings(
-      wall: j['wall'] ?? 'black', preset: j['preset'] ?? 'fluid', primary: j['p'] ?? 0xFF0A84FF, second: j['aq'] ?? 0xFF64D2FF,
-      corners: j['corners'] ?? 2, textScale: j['text'] ?? 100, calm: j['calm'] ?? false);
+    wall: j['wall'] ?? 'black',
+    preset: j['preset'] ?? 'fluid',
+    primary: j['p'] ?? 0xFF0A84FF,
+    second: j['aq'] ?? 0xFF64D2FF,
+    corners: j['corners'] ?? 2,
+    textScale: j['text'] ?? 100,
+    calm: j['calm'] ?? false,
+  );
 }
 
 class Settings {
@@ -156,12 +198,27 @@ class Settings {
   String? selectedPeer;
 
   Map<String, dynamic> toJson() => {
-        'deviceName': deviceName, 'onboarded': onboarded, 'discoverable': discoverable, 'theme': theme.toJson(),
-        'checkUpdates': checkUpdates, 'updateEvery': updateEvery, 'autoDownload': autoDownload, 'beta': beta,
-        'lastUpdateCheck': lastUpdateCheck?.toIso8601String(), 'editor': editor, 'saveFolder': saveFolder, 'editsAsCopy': editsAsCopy,
-        'shareClipboard': shareClipboard, 'mirrorNotifications': mirrorNotifications, 'quality': quality,
-        'screenOff': screenOffWhileMirroring, 'keepAwake': keepAwake, 'pinned': pinnedApps, 'recent': recentApps, 'selected': selectedPeer,
-      };
+    'deviceName': deviceName,
+    'onboarded': onboarded,
+    'discoverable': discoverable,
+    'theme': theme.toJson(),
+    'checkUpdates': checkUpdates,
+    'updateEvery': updateEvery,
+    'autoDownload': autoDownload,
+    'beta': beta,
+    'lastUpdateCheck': lastUpdateCheck?.toIso8601String(),
+    'editor': editor,
+    'saveFolder': saveFolder,
+    'editsAsCopy': editsAsCopy,
+    'shareClipboard': shareClipboard,
+    'mirrorNotifications': mirrorNotifications,
+    'quality': quality,
+    'screenOff': screenOffWhileMirroring,
+    'keepAwake': keepAwake,
+    'pinned': pinnedApps,
+    'recent': recentApps,
+    'selected': selectedPeer,
+  };
 
   static Settings fromJson(Map j) {
     final s = Settings();
@@ -225,7 +282,17 @@ class Store {
     }
   }
 
-  Future<void> _writePrivate(File f, String text) async {
+  final Map<String, Future<void>> _writing = {};
+
+  /// Writes one file at a time (later saves wait for earlier ones), atomically.
+  Future<void> _writePrivate(File f, String text) {
+    final prev = _writing[f.path] ?? Future.value();
+    final next = prev.catchError((_) {}).then((_) => _write(f, text));
+    _writing[f.path] = next;
+    return next;
+  }
+
+  Future<void> _write(File f, String text) async {
     final tmp = File('${f.path}.tmp');
     await tmp.writeAsString(text, flush: true);
     if (!Platform.isWindows) {

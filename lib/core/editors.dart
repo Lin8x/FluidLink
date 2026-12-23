@@ -25,11 +25,28 @@ class Editors {
   static Future<List<Editor>> installed() async {
     final out = <Editor>[system];
     if (Platform.isLinux) {
-      for (final (exe, name) in [('gimp', 'GIMP'), ('krita', 'Krita'), ('darktable', 'darktable'), ('rawtherapee', 'RawTherapee'), ('pinta', 'Pinta'), ('inkscape', 'Inkscape'), ('kolourpaint', 'KolourPaint'), ('shotwell', 'Shotwell'), ('gthumb', 'gThumb'), ('eog', 'Image Viewer')]) {
+      for (final (exe, name) in [
+        ('gimp', 'GIMP'),
+        ('krita', 'Krita'),
+        ('darktable', 'darktable'),
+        ('rawtherapee', 'RawTherapee'),
+        ('pinta', 'Pinta'),
+        ('inkscape', 'Inkscape'),
+        ('kolourpaint', 'KolourPaint'),
+        ('shotwell', 'Shotwell'),
+        ('gthumb', 'gThumb'),
+        ('eog', 'Image Viewer'),
+      ]) {
         if (_onPath(exe)) out.add(Editor(exe, name));
       }
-      for (final (id, name) in [('org.gimp.GIMP', 'GIMP (Flatpak)'), ('org.kde.krita', 'Krita (Flatpak)'), ('org.darktable.Darktable', 'darktable (Flatpak)'), ('com.github.PintaProject.Pinta', 'Pinta (Flatpak)')]) {
-        if (Directory('/var/lib/flatpak/app/$id').existsSync() || Directory(p.join(Platform.environment['HOME'] ?? '', '.local/share/flatpak/app/$id')).existsSync()) out.add(Editor('flatpak run $id', name));
+      for (final (id, name) in [
+        ('org.gimp.GIMP', 'GIMP (Flatpak)'),
+        ('org.kde.krita', 'Krita (Flatpak)'),
+        ('org.darktable.Darktable', 'darktable (Flatpak)'),
+        ('com.github.PintaProject.Pinta', 'Pinta (Flatpak)'),
+      ]) {
+        if (Directory('/var/lib/flatpak/app/$id').existsSync() || Directory(p.join(Platform.environment['HOME'] ?? '', '.local/share/flatpak/app/$id')).existsSync())
+          out.add(Editor('flatpak run $id', name));
       }
     } else if (Platform.isMacOS) {
       for (final name in ['Preview', 'Photos', 'Pixelmator Pro', 'Affinity Photo 2', 'Affinity Photo', 'Adobe Photoshop 2025', 'Adobe Photoshop 2026', 'GIMP', 'Krita', 'Acorn']) {
@@ -38,7 +55,13 @@ class Editors {
     } else if (Platform.isWindows) {
       final pf = [Platform.environment['ProgramFiles'], Platform.environment['ProgramFiles(x86)'], Platform.environment['LOCALAPPDATA']].whereType<String>();
       out.add(const Editor('mspaint', 'Paint'));
-      for (final (rel, name) in [(r'paint.net\paintdotnet.exe', 'Paint.NET'), (r'GIMP 3\bin\gimp-3.exe', 'GIMP'), (r'GIMP 2\bin\gimp-2.10.exe', 'GIMP'), (r'Krita (x64)\bin\krita.exe', 'Krita'), (r'Affinity\Photo 2\Photo.exe', 'Affinity Photo')]) {
+      for (final (rel, name) in [
+        (r'paint.net\paintdotnet.exe', 'Paint.NET'),
+        (r'GIMP 3\bin\gimp-3.exe', 'GIMP'),
+        (r'GIMP 2\bin\gimp-2.10.exe', 'GIMP'),
+        (r'Krita (x64)\bin\krita.exe', 'Krita'),
+        (r'Affinity\Photo 2\Photo.exe', 'Affinity Photo'),
+      ]) {
         for (final base in pf) {
           final f = p.join(base, rel);
           if (File(f).existsSync()) {

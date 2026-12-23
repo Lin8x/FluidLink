@@ -57,7 +57,7 @@ class Mirrors extends ChangeNotifier {
     pick ??= ready.length == 1 ? ready.first : null;
     if (pick != null && pick.ready && pick.serial != c.peer.adbSerial) {
       c.peer.adbSerial = pick.serial;
-      unawaited(engine.store.savePeers());
+      unawaited(engine.store.savePeers().catchError((_) {}));
     }
     return pick;
   }
@@ -95,11 +95,11 @@ class Mirrors extends ChangeNotifier {
   }
 
   (int, int, int) _quality() => switch (engine.settings.quality) {
-        'sharp' => (2560, 16000000, 60),
-        'smooth' => (1280, 6000000, 60),
-        'saver' => (960, 2000000, 30),
-        _ => (1920, 8000000, 60),
-      };
+    'sharp' => (2560, 16000000, 60),
+    'smooth' => (1280, 6000000, 60),
+    'saver' => (960, 2000000, 30),
+    _ => (1920, 8000000, 60),
+  };
 
   /// Starts showing [c]'s screen (or one app on a virtual screen) here.
   Future<MirrorSession?> start(PeerConn c, {MirrorTarget target = const MirrorTarget.screen()}) async {
@@ -175,7 +175,11 @@ class Mirrors extends ChangeNotifier {
 
   /// Opens [peer]'s screen, or one of its apps, in its own window (its own FluidLink process).
   Future<void> openWindow(Peer peer, {String? app, String? label}) async {
-    await Process.start(exe, windowArgs(peer, app: app, label: label), mode: ProcessStartMode.detached);
+    await Process.start(
+      exe,
+      windowArgs(peer, app: app, label: label),
+      mode: ProcessStartMode.detached,
+    );
   }
 
   /// Adds a shortcut to the app menu (and the desktop), so the window launches like a
@@ -193,7 +197,8 @@ class Mirrors extends ChangeNotifier {
     }
     if (Platform.isLinux) {
       String q(String s) => '"${s.replaceAll(r'\', r'\\').replaceAll('"', r'\"').replaceAll(r'$', r'\$').replaceAll('`', r'\`')}"';
-      final entry = '[Desktop Entry]\nType=Application\nName=$label\nComment=${peer.name} through FluidLink\n'
+      final entry =
+          '[Desktop Entry]\nType=Application\nName=$label\nComment=${peer.name} through FluidLink\n'
           'Exec=${q(exe)} ${args.map(q).join(' ')}\nIcon=${icon ?? 'io.github.lin8x.fluidlink'}\nCategories=Utility;\nStartupWMClass=fluidlink\n';
       final apps = Directory(p.join(home, '.local', 'share', 'applications'));
       await apps.create(recursive: true);
@@ -217,7 +222,8 @@ class Mirrors extends ChangeNotifier {
       await Directory(start).create(recursive: true);
       final targets = [p.join(start, '$label.lnk'), if (desktop) p.join(home, 'Desktop', '$label.lnk')];
       for (final t in targets) {
-        final ps = "\$s=(New-Object -ComObject WScript.Shell).CreateShortcut('${t.replaceAll("'", "''")}');"
+        final ps =
+            "\$s=(New-Object -ComObject WScript.Shell).CreateShortcut('${t.replaceAll("'", "''")}');"
             "\$s.TargetPath='${exe.replaceAll("'", "''")}';\$s.Arguments='${args.map((a) => '"$a"').join(' ').replaceAll("'", "''")}';"
             "${ico != null ? "\$s.IconLocation='${ico.replaceAll("'", "''")}';" : ''}\$s.Save()";
         await Process.run('powershell', ['-NoProfile', '-Command', ps]);

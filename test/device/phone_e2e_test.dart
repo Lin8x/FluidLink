@@ -113,11 +113,17 @@ void main() {
     final back = await c.download('/v1/fs/read', {'path': at}, p.join(Directory.systemTemp.path, 'fl-e2e-back.txt'));
     expect(File(back).readAsStringSync(), 'hello from the computer');
     await c.post('/v1/fs/op', {'op': 'rename', 'path': at, 'name': 'fl-e2e-renamed.txt'});
-    final del = await c.post('/v1/fs/op', {'op': 'delete', 'paths': ['Download/fl-e2e-renamed.txt']}) as Map;
+    final del = await c.post('/v1/fs/op', {
+      'op': 'delete',
+      'paths': ['Download/fl-e2e-renamed.txt'],
+    }) as Map;
     expect(await adb(['shell', 'ls', '/sdcard/Download/']), isNot(contains('fl-e2e-renamed.txt')));
     await c.post('/v1/fs/op', {'op': 'restore', 'trashed': del['trashed']});
     expect(await adb(['shell', 'ls', '/sdcard/Download/']), contains('fl-e2e-renamed.txt'));
-    await c.post('/v1/fs/op', {'op': 'delete', 'paths': ['Download/fl-e2e-renamed.txt']});
+    await c.post('/v1/fs/op', {
+      'op': 'delete',
+      'paths': ['Download/fl-e2e-renamed.txt'],
+    });
   });
 
   test('photos: a new photo shows up with a thumbnail, and delete has undo', () async {
@@ -135,11 +141,15 @@ void main() {
     final rs = await c.client!.download('/v1/photos/thumb', {'id': '${hit!['id']}', 'path': '${hit['path']}', 'size': '128'});
     final bytes = [await for (final b in rs) ...b];
     expect(bytes.take(2).toList(), [0xFF, 0xD8]); // a JPEG
-    final del = await c.post('/v1/photos/delete', {'paths': [hit['path']]}) as Map;
+    final del = await c.post('/v1/photos/delete', {
+      'paths': [hit['path']],
+    }) as Map;
     expect(await adb(['shell', 'ls', '/sdcard/DCIM/Camera/']), isNot(contains('IMG_E2E_0001.png')));
     await c.post('/v1/photos/restore', {'trashed': del['trashed']});
     expect(await adb(['shell', 'ls', '/sdcard/DCIM/Camera/']), contains('IMG_E2E_0001.png'));
-    await c.post('/v1/photos/delete', {'paths': [hit['path']]});
+    await c.post('/v1/photos/delete', {
+      'paths': [hit['path']],
+    });
   });
 
   test('notifications arrive by long polling', () async {

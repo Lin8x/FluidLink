@@ -35,12 +35,12 @@ class Host {
 
   /// The capabilities this device offers, for the other side's navigation.
   List<String> get caps => [
-        'files',
-        'photos',
-        'clipboard',
-        'tools',
-        if (Platform.isAndroid) ...['notifications', 'messages', 'apps', 'screen'],
-      ];
+    'files',
+    'photos',
+    'clipboard',
+    'tools',
+    if (Platform.isAndroid) ...['notifications', 'messages', 'apps', 'screen'],
+  ];
 
   Future<void> init() async {
     root = Platform.isAndroid ? (await Native.call<String>('storageRoot') ?? '/storage/emulated/0') : homeDir;
@@ -87,12 +87,12 @@ class Host {
       final perms = _perms(r);
       final list = await events.since(after);
       bool ok(Map e) => switch (e['type']) {
-            'notif' || 'notifGone' => perms.notifications && store.settings.mirrorNotifications && !perms.mutedApps.contains(e['pkg']),
-            'sms' => perms.messages,
-            'photo' => perms.photos,
-            'clip' => perms.clipboard,
-            _ => true,
-          };
+        'notif' || 'notifGone' => perms.notifications && store.settings.mirrorNotifications && !perms.mutedApps.contains(e['pkg']),
+        'sms' => perms.messages,
+        'photo' => perms.photos,
+        'clip' => perms.clipboard,
+        _ => true,
+      };
       return JsonRes({'last': events.last, 'events': list.where(ok).toList()});
     });
 
@@ -263,14 +263,7 @@ class Host {
 
   Future<Map> status() async {
     final bat = Platform.isAndroid ? await Native.map('battery') : await _desktopBattery();
-    return {
-      'name': store.settings.deviceName,
-      'caps': caps,
-      'battery': bat,
-      'free': await freeSpace(root),
-      'events': events.last,
-      if (Platform.isAndroid) ...await Native.map('deviceInfo'),
-    };
+    return {'name': store.settings.deviceName, 'caps': caps, 'battery': bat, 'free': await freeSpace(root), 'events': events.last, if (Platform.isAndroid) ...await Native.map('deviceInfo')};
   }
 
   Future<Map> _desktopBattery() async {
@@ -421,7 +414,9 @@ class Host {
   Future<Map> photos(int offset, int limit) async {
     if (Platform.isAndroid) {
       final m = await Native.map('photos', {'offset': offset, 'limit': limit});
-      final items = [for (final it in (m['items'] as List? ?? const [])) {...Map.from(it as Map), 'path': relative('${it['path']}')}];
+      final items = [
+        for (final it in (m['items'] as List? ?? const [])) {...Map.from(it as Map), 'path': relative('${it['path']}')},
+      ];
       return {'total': m['total'] ?? items.length, 'items': items};
     }
     // Computers share the pictures in their Pictures folder.
@@ -483,7 +478,10 @@ class Host {
       if (Platform.isMacOS) {
         _ringProc = await Process.start('sh', ['-c', 'for i in 1 2 3 4 5 6; do afplay /System/Library/Sounds/Glass.aiff; done']);
       } else if (Platform.isLinux) {
-        _ringProc = await Process.start('sh', ['-c', 'for i in 1 2 3 4 5 6; do canberra-gtk-play -i phone-incoming-call 2>/dev/null || paplay /usr/share/sounds/freedesktop/stereo/complete.oga 2>/dev/null || printf "\\a"; sleep 1; done']);
+        _ringProc = await Process.start('sh', [
+          '-c',
+          'for i in 1 2 3 4 5 6; do canberra-gtk-play -i phone-incoming-call 2>/dev/null || paplay /usr/share/sounds/freedesktop/stereo/complete.oga 2>/dev/null || printf "\\a"; sleep 1; done',
+        ]);
       } else if (Platform.isWindows) {
         _ringProc = await Process.start('powershell', ['-NoProfile', '-Command', r'1..6 | % { [System.Media.SystemSounds]::Exclamation.Play(); Start-Sleep 1 }']);
       }

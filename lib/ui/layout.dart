@@ -166,5 +166,8 @@ class _ShapeFadeState extends State<ShapeFade> with SingleTickerProviderStateMix
   }
 
   @override
-  Widget build(BuildContext context) => FadeTransition(opacity: _c.drive(Tween(begin: .55, end: 1.0).chain(CurveTween(curve: Curves.easeOut))), child: widget.child);
+  Widget build(BuildContext context) => FadeTransition(
+    opacity: _c.drive(Tween(begin: .55, end: 1.0).chain(CurveTween(curve: Curves.easeOut))),
+    child: widget.child,
+  );
 }

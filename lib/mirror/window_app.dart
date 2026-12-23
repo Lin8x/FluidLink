@@ -55,8 +55,18 @@ class _MirrorWindowAppState extends State<MirrorWindowApp> with WindowListener {
       final s = MirrorSession(
         serial: d.serial,
         target: widget.app == null ? const MirrorTarget.screen() : MirrorTarget.app(widget.app, width: 1080, height: 1920, dpi: 400),
-        maxSize: q == 'sharp' ? 2560 : q == 'smooth' ? 1280 : q == 'saver' ? 960 : 1920,
-        bitRate: q == 'sharp' ? 16000000 : q == 'saver' ? 2000000 : 8000000,
+        maxSize: q == 'sharp'
+            ? 2560
+            : q == 'smooth'
+            ? 1280
+            : q == 'saver'
+            ? 960
+            : 1920,
+        bitRate: q == 'sharp'
+            ? 16000000
+            : q == 'saver'
+            ? 2000000
+            : 8000000,
         stayAwake: store.settings.keepAwake,
       );
       s.onPhoneClipboard = (t) => Clipboard.setData(ClipboardData(text: t));
@@ -129,16 +139,30 @@ class _MirrorWindowAppState extends State<MirrorWindowApp> with WindowListener {
         home: Scaffold(
           backgroundColor: Colors.black,
           body: error != null
-              ? Center(child: Padding(padding: const EdgeInsets.all(24), child: Text(error!, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70))))
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Text(
+                      error!,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(color: Colors.white70),
+                    ),
+                  ),
+                )
               : s == null
-                  ? const Center(child: CircularProgressIndicator())
-                  : Column(children: [
-                      Expanded(child: MirrorView(session: s, onSize: _onSize, onExit: full ? _toggleFull : null, onFullScreen: full ? null : _toggleFull)),
-                      if (!full)
-                        Container(
-                          height: 40,
-                          color: const Color(0xFF111216),
-                          child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+              ? const Center(child: CircularProgressIndicator())
+              : Column(
+                  children: [
+                    Expanded(
+                      child: MirrorView(session: s, onSize: _onSize, onExit: full ? _toggleFull : null, onFullScreen: full ? null : _toggleFull),
+                    ),
+                    if (!full)
+                      Container(
+                        height: 40,
+                        color: const Color(0xFF111216),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
                             for (final (i, t, f) in <(IconData, String, VoidCallback)>[
                               (Icons.arrow_back_rounded, 'Back', s.back),
                               (Icons.circle_outlined, 'Home', s.home),
@@ -146,10 +170,17 @@ class _MirrorWindowAppState extends State<MirrorWindowApp> with WindowListener {
                               (Icons.screen_rotation_rounded, 'Rotate', s.rotate),
                               (Icons.fullscreen_rounded, 'Full screen (F11)', _toggleFull),
                             ])
-                              IconButton(tooltip: t, onPressed: f, iconSize: 20, icon: Icon(i, color: Colors.white70)),
-                          ]),
+                              IconButton(
+                                tooltip: t,
+                                onPressed: f,
+                                iconSize: 20,
+                                icon: Icon(i, color: Colors.white70),
+                              ),
+                          ],
                         ),
-                    ]),
+                      ),
+                  ],
+                ),
         ),
         builder: (c, child) => AdaptiveLayout(child: child!),
       ),

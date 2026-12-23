@@ -27,7 +27,9 @@ class MirrorView extends StatefulWidget {
 }
 
 class MirrorViewState extends State<MirrorView> {
-  late final Player _player = Player(configuration: const PlayerConfiguration(bufferSize: 1 << 20, logLevel: MPVLogLevel.warn, title: 'FluidLink'));
+  late final Player _player = Player(
+    configuration: const PlayerConfiguration(bufferSize: 1 << 20, logLevel: MPVLogLevel.warn, title: 'FluidLink'),
+  );
   late final VideoController _video = VideoController(_player);
   final _focus = FocusNode(debugLabel: 'mirror');
   StreamSubscription<int?>? _w, _h;
@@ -49,7 +51,10 @@ class MirrorViewState extends State<MirrorView> {
 
   void _setSize(int w, int h) {
     if (w == _vw && h == _vh) return;
-    setState(() { _vw = w; _vh = h; });
+    setState(() {
+      _vw = w;
+      _vh = h;
+    });
     s.videoW = w;
     s.videoH = h;
     if (w > 0 && h > 0) widget.onSize?.call(w, h);
@@ -211,38 +216,49 @@ class MirrorViewState extends State<MirrorView> {
       focusNode: _focus,
       autofocus: widget.autofocus,
       onKeyEvent: _key,
-      child: LayoutBuilder(builder: (context, box) {
-        final size = box.biggest;
-        return Stack(fit: StackFit.expand, children: [
-          ColoredBox(color: Colors.black, child: Video(controller: _video, controls: NoVideoControls, fill: Colors.black, fit: BoxFit.contain)),
-          Listener(
-            behavior: HitTestBehavior.opaque,
-            onPointerDown: (e) => _down(e, size),
-            onPointerMove: (e) => _move(e, size),
-            onPointerUp: (e) => _up(e, size),
-            onPointerCancel: (e) => _up(e, size),
-            onPointerSignal: (e) => _scroll(e, size),
-            child: const SizedBox.expand(),
-          ),
-          if (!live || _vw == 0)
-            Center(
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
-                if (s.status == 'starting' || (live && _vw == 0)) const CircularProgressIndicator(),
-                const SizedBox(height: 12),
-                Text(
-                  switch (s.status) {
-                    'starting' => 'Connecting to the screen…',
-                    'failed' => s.error ?? 'Couldn’t start sharing the screen',
-                    'ended' => 'Screen sharing stopped',
-                    _ => 'Waiting for the first picture…',
-                  },
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(color: Colors.white70),
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final size = box.biggest;
+          return Stack(
+            fit: StackFit.expand,
+            children: [
+              ColoredBox(
+                color: Colors.black,
+                child: Video(controller: _video, controls: NoVideoControls, fill: Colors.black, fit: BoxFit.contain),
+              ),
+              Listener(
+                behavior: HitTestBehavior.opaque,
+                onPointerDown: (e) => _down(e, size),
+                onPointerMove: (e) => _move(e, size),
+                onPointerUp: (e) => _up(e, size),
+                onPointerCancel: (e) => _up(e, size),
+                onPointerSignal: (e) => _scroll(e, size),
+                child: const SizedBox.expand(),
+              ),
+              if (!live || _vw == 0)
+                Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (s.status == 'starting' || (live && _vw == 0)) const CircularProgressIndicator(),
+                      const SizedBox(height: 12),
+                      Text(
+                        switch (s.status) {
+                          'starting' => 'Connecting to the screen…',
+                          'failed' => s.error ?? 'Couldn’t start sharing the screen',
+                          'ended' => 'Screen sharing stopped',
+                          _ => 'Waiting for the first picture…',
+                        },
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(color: Colors.white70),
+                      ),
+                    ],
+                  ),
                 ),
-              ]),
-            ),
-        ]);
-      }),
+            ],
+          );
+        },
+      ),
     );
   }
 }

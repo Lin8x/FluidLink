@@ -73,6 +73,7 @@ class Pal {
   Color get err => w.err;
   Color get ok => const Color(0xFF30D158);
   Color get s3 => mix(ink, s2, .06);
+
   /// The lighter blue used for text buttons and selected chips on dark walls.
   Color get p2 => light ? p : aq;
   Color get pc => mix(p, bg, .22);
@@ -84,8 +85,18 @@ class Pal {
   ThemeData theme() {
     final scheme = ColorScheme(
       brightness: light ? Brightness.light : Brightness.dark,
-      primary: p, onPrimary: onP, secondary: aq, onSecondary: onP, error: err, onError: bg,
-      surface: bg, onSurface: ink, surfaceContainerHighest: s2, surfaceContainer: s1, outline: line, onSurfaceVariant: mut,
+      primary: p,
+      onPrimary: onP,
+      secondary: aq,
+      onSecondary: onP,
+      error: err,
+      onError: bg,
+      surface: bg,
+      onSurface: ink,
+      surfaceContainerHighest: s2,
+      surfaceContainer: s1,
+      outline: line,
+      onSurfaceVariant: mut,
     );
     return ThemeData(
       colorScheme: scheme,
@@ -98,11 +109,20 @@ class Pal {
         trackColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? p : s2),
         trackOutlineColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? p : mut),
       ),
-      checkboxTheme: CheckboxThemeData(fillColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? p : Colors.transparent), checkColor: WidgetStatePropertyAll(onP), side: BorderSide(color: mut, width: 2)),
+      checkboxTheme: CheckboxThemeData(
+        fillColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? p : Colors.transparent),
+        checkColor: WidgetStatePropertyAll(onP),
+        side: BorderSide(color: mut, width: 2),
+      ),
       radioTheme: RadioThemeData(fillColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? p : mut)),
       sliderTheme: SliderThemeData(activeTrackColor: p, thumbColor: p, inactiveTrackColor: s2),
       textSelectionTheme: TextSelectionThemeData(cursorColor: p, selectionColor: p.withValues(alpha: .35)),
-      snackBarTheme: SnackBarThemeData(backgroundColor: ink, contentTextStyle: TextStyle(color: bg, fontSize: 15, fontWeight: FontWeight.w500), behavior: SnackBarBehavior.floating, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(r2))),
+      snackBarTheme: SnackBarThemeData(
+        backgroundColor: ink,
+        contentTextStyle: TextStyle(color: bg, fontSize: 15, fontWeight: FontWeight.w500),
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(r2)),
+      ),
       progressIndicatorTheme: ProgressIndicatorThemeData(color: p),
       textTheme: const TextTheme().apply(bodyColor: ink, displayColor: ink, fontFamily: 'Roboto Flex'),
     );

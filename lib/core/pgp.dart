@@ -38,7 +38,11 @@ Future<bool> verifyDetached(List<int> data, String armored, {String publicKeyB64
       rs = Uint8List.fromList(pkt.sublist(off, off + 64));
     }
     final hashed = pkt.sublist(0, hashedEnd);
-    final trailer = [0x04, 0xff, ...[(hashed.length >> 24) & 0xff, (hashed.length >> 16) & 0xff, (hashed.length >> 8) & 0xff, hashed.length & 0xff]];
+    final trailer = [
+      0x04,
+      0xff,
+      ...[(hashed.length >> 24) & 0xff, (hashed.length >> 16) & 0xff, (hashed.length >> 8) & 0xff, hashed.length & 0xff],
+    ];
     final input = [...data, ...hashed, ...trailer];
     final digest = switch (hashAlgo) {
       8 => sha256.convert(input).bytes,

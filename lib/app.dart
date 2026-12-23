@@ -16,11 +16,14 @@ final navKey = GlobalKey<NavigatorState>();
 final messengerKey = GlobalKey<ScaffoldMessengerState>();
 
 Route<T> fade<T>(Widget page) => PageRouteBuilder<T>(
-      pageBuilder: (_, _, _) => page,
-      transitionDuration: const Duration(milliseconds: 200),
-      reverseTransitionDuration: const Duration(milliseconds: 160),
-      transitionsBuilder: (_, a, _, child) => FadeTransition(opacity: CurvedAnimation(parent: a, curve: Curves.easeOut), child: child),
-    );
+  pageBuilder: (_, _, _) => page,
+  transitionDuration: const Duration(milliseconds: 200),
+  reverseTransitionDuration: const Duration(milliseconds: 160),
+  transitionsBuilder: (_, a, _, child) => FadeTransition(
+    opacity: CurvedAnimation(parent: a, curve: Curves.easeOut),
+    child: child,
+  ),
+);
 
 class FluidApp extends StatefulWidget {
   const FluidApp({super.key});
@@ -102,19 +105,27 @@ class _FluidAppState extends State<FluidApp> with WidgetsBindingObserver {
   Future<void> _showPair(BuildContext ctx, PairPrompt pp) async {
     final yes = await showSheet<bool>(ctx, dismissible: false, (c) {
       final pal = c.pal;
-      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-        SheetTitle('Link ${pp.name}?'),
-        const Mut('Check that it shows the same code.', size: 15),
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: 14),
-          child: Text(pp.code, textAlign: TextAlign.center, style: TextStyle(fontSize: 46, fontWeight: FontWeight.w600, letterSpacing: 2, color: pal.ink, fontFeatures: const [FontFeature.tabularFigures()])),
-        ),
-        Mut('You choose what it can use (photos, files, notifications, texts, clipboard) in FluidLink on this ${engine.kind == 'computer' ? 'computer' : engine.kind}.', size: 14),
-        const SizedBox(height: 16),
-        Btn.p('Link', big: true, onTap: () => Navigator.of(c).pop(true)),
-        const SizedBox(height: 8),
-        Btn.t('Not this one', onTap: () => Navigator.of(c).pop(false)),
-      ]);
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SheetTitle('Link ${pp.name}?'),
+          const Mut('Check that it shows the same code.', size: 15),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 14),
+            child: Text(
+              pp.code,
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 46, fontWeight: FontWeight.w600, letterSpacing: 2, color: pal.ink, fontFeatures: const [FontFeature.tabularFigures()]),
+            ),
+          ),
+          Mut('You choose what it can use (photos, files, notifications, texts, clipboard) in FluidLink on this ${engine.kind == 'computer' ? 'computer' : engine.kind}.', size: 14),
+          const SizedBox(height: 16),
+          Btn.p('Link', big: true, onTap: () => Navigator.of(c).pop(true)),
+          const SizedBox(height: 8),
+          Btn.t('Not this one', onTap: () => Navigator.of(c).pop(false)),
+        ],
+      );
     });
     if (!pp.answer.isCompleted) pp.answer.complete(yes == true);
     if (yes == true && ctx.mounted) snack(ctx, 'Linked with ${pp.name}', icon: Icons.link_rounded);

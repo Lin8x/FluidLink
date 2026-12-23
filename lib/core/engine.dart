@@ -168,7 +168,7 @@ class PeerConn extends ChangeNotifier {
         if (peer.addresses.length > 4) peer.addresses.removeAt(0);
       }
       if (s['model'] != null) peer.model = '${s['model']}';
-      unawaited(engine.store.savePeers());
+      unawaited(engine.store.savePeers().catchError((_) {}));
       unawaited(_loadNotifs());
       engine.notifyListeners();
       return true;
@@ -185,12 +185,15 @@ class PeerConn extends ChangeNotifier {
     var left = fs.length;
     Object? last;
     for (final f in fs) {
-      f.then((v) {
-        if (!c.isCompleted) c.complete(v);
-      }, onError: (Object e) {
-        last = e;
-        if (--left == 0 && !c.isCompleted) c.completeError(last!);
-      });
+      f.then(
+        (v) {
+          if (!c.isCompleted) c.complete(v);
+        },
+        onError: (Object e) {
+          last = e;
+          if (--left == 0 && !c.isCompleted) c.completeError(last!);
+        },
+      );
     }
     return c.future;
   }
@@ -256,7 +259,10 @@ class PeerConn extends ChangeNotifier {
       case 'notifGone':
         notifs.removeWhere((n) => n.key == '${e['key']}');
       case 'battery':
-        status = {...status, 'battery': {'level': e['level'], 'charging': e['charging']}};
+        status = {
+          ...status,
+          'battery': {'level': e['level'], 'charging': e['charging']},
+        };
       case 'clip':
         engine.onRemoteClip(this, '${e['text']}');
     }
@@ -437,7 +443,7 @@ class Engine extends ChangeNotifier {
 
   void select(String id) {
     settings.selectedPeer = id;
-    unawaited(store.saveSettings());
+    unawaited(store.saveSettings().catchError((_) {}));
     notifyListeners();
   }
 
@@ -489,7 +495,17 @@ class Engine extends ChangeNotifier {
         while (DateTime.now().isBefore(until) && a.status == 'waiting') {
           final w = await c.get('/v1/pair/wait', q: {'pairId': start['pairId']}, timeout: const Duration(seconds: 40)) as Map;
           if (w['status'] == 'approved') {
-            final peer = Peer(id: info['id'], name: '${info['name']}', kind: '${info['kind']}', os: '${info['os']}', fingerprint: theirFp, secret: secret, port: (info['port'] as num?)?.toInt() ?? port, addresses: [host], lastSeen: DateTime.now());
+            final peer = Peer(
+              id: info['id'],
+              name: '${info['name']}',
+              kind: '${info['kind']}',
+              os: '${info['os']}',
+              fingerprint: theirFp,
+              secret: secret,
+              port: (info['port'] as num?)?.toInt() ?? port,
+              addresses: [host],
+              lastSeen: DateTime.now(),
+            );
             await _addPeer(peer);
             a.peer = peer;
             a.set('approved');
@@ -541,7 +557,11 @@ class Engine extends ChangeNotifier {
         }
       }
     } catch (_) {}
-    int rank(String a) => a.startsWith('192.168.') || a.startsWith('10.') || a.startsWith('172.') ? 0 : a.startsWith('100.') ? 1 : 2;
+    int rank(String a) => a.startsWith('192.168.') || a.startsWith('10.') || a.startsWith('172.')
+        ? 0
+        : a.startsWith('100.')
+        ? 1
+        : 2;
     out.sort((a, b) => rank(a).compareTo(rank(b)));
     return out;
   }
@@ -606,7 +626,19 @@ class Engine extends ChangeNotifier {
       if (pairPrompt == prompt) pairPrompt = null;
       if (yes) {
         final r = s.req;
-        await _addPeer(Peer(id: '${r['id']}', name: '${r['name']}', kind: '${r['kind']}', os: '${r['os']}', fingerprint: '${r['fp']}', secret: '${b['secret']}', port: (r['port'] as num?)?.toInt() ?? kPort, addresses: [if (s.remote.isNotEmpty) s.remote], lastSeen: DateTime.now()));
+        await _addPeer(
+          Peer(
+            id: '${r['id']}',
+            name: '${r['name']}',
+            kind: '${r['kind']}',
+            os: '${r['os']}',
+            fingerprint: '${r['fp']}',
+            secret: '${b['secret']}',
+            port: (r['port'] as num?)?.toInt() ?? kPort,
+            addresses: [if (s.remote.isNotEmpty) s.remote],
+            lastSeen: DateTime.now(),
+          ),
+        );
       }
       s.status = yes ? 'approved' : 'declined';
       if (!s.decided.isCompleted) s.decided.complete();
@@ -733,12 +765,12 @@ class Engine extends ChangeNotifier {
 
   /// Copyable details for bug reports, without names, addresses or keys.
   String diagnostics() => const JsonEncoder.withIndent('  ').convert({
-        'version': kVersion,
-        'os': '$osName ${Platform.operatingSystemVersion}',
-        'kind': kind,
-        'linked': store.peers.length,
-        'online': conns.values.where((c) => c.online).length,
-        'server': server.port == 0 ? 'not listening: ${server.error}' : 'listening',
-        'discoverable': settings.discoverable,
-      });
+    'version': kVersion,
+    'os': '$osName ${Platform.operatingSystemVersion}',
+    'kind': kind,
+    'linked': store.peers.length,
+    'online': conns.values.where((c) => c.online).length,
+    'server': server.port == 0 ? 'not listening: ${server.error}' : 'listening',
+    'discoverable': settings.discoverable,
+  });
 }

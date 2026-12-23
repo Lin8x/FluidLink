@@ -20,11 +20,7 @@ const kScrcpyVersion = '5.2';
 class MirrorTarget {
   final String? app; // package name, null for the whole screen
   final int width, height, dpi; // for a virtual screen
-  const MirrorTarget.screen()
-      : app = null,
-        width = 0,
-        height = 0,
-        dpi = 0;
+  const MirrorTarget.screen() : app = null, width = 0, height = 0, dpi = 0;
   const MirrorTarget.app(this.app, {this.width = 1080, this.height = 1920, this.dpi = 400});
   bool get virtual => app != null;
 }
@@ -92,22 +88,22 @@ class MirrorSession extends ChangeNotifier {
 
   /// The scrcpy server options for this session.
   List<String> serverArgs() => [
-        'scid=${_scid.toRadixString(16).padLeft(8, '0')}',
-        'log_level=info',
-        'audio=false',
-        'video_codec=h264',
-        'max_size=$maxSize',
-        'video_bit_rate=$bitRate',
-        'max_fps=$maxFps',
-        'tunnel_forward=true',
-        'control=true',
-        'cleanup=true',
-        'clipboard_autosync=true',
-        if (stayAwake) 'stay_awake=true',
-        if (target.virtual) ...['new_display=${target.width}x${target.height}/${target.dpi}', 'vd_destroy_content=true', 'flex_display=true'],
-        'raw_stream=true',
-        'send_dummy_byte=true',
-      ];
+    'scid=${_scid.toRadixString(16).padLeft(8, '0')}',
+    'log_level=info',
+    'audio=false',
+    'video_codec=h264',
+    'max_size=$maxSize',
+    'video_bit_rate=$bitRate',
+    'max_fps=$maxFps',
+    'tunnel_forward=true',
+    'control=true',
+    'cleanup=true',
+    'clipboard_autosync=true',
+    if (stayAwake) 'stay_awake=true',
+    if (target.virtual) ...['new_display=${target.width}x${target.height}/${target.dpi}', 'vd_destroy_content=true', 'flex_display=true'],
+    'raw_stream=true',
+    'send_dummy_byte=true',
+  ];
 
   Future<void> start() async {
     try {
@@ -119,13 +115,15 @@ class MirrorSession extends ChangeNotifier {
       _server = await Adb.start(['shell', 'CLASSPATH=$remote', 'app_process', '/', 'com.genymobile.scrcpy.Server', kScrcpyVersion, ...serverArgs()], serial: serial);
       _server!.stdout.transform(utf8.decoder).listen(_onLog);
       _server!.stderr.transform(utf8.decoder).listen(_onLog);
-      unawaited(_server!.exitCode.then((code) {
-        if (status != 'ended') {
-          status = status == 'live' ? 'ended' : 'failed';
-          error ??= _log.where((l) => l.contains('ERROR') || l.contains('Exception')).lastOrNull ?? (code == 0 ? null : 'The phone stopped sharing its screen');
-          notifyListeners();
-        }
-      }));
+      unawaited(
+        _server!.exitCode.then((code) {
+          if (status != 'ended') {
+            status = status == 'live' ? 'ended' : 'failed';
+            error ??= _log.where((l) => l.contains('ERROR') || l.contains('Exception')).lastOrNull ?? (code == 0 ? null : 'The phone stopped sharing its screen');
+            notifyListeners();
+          }
+        }),
+      );
 
       // adb accepts the connection even before the server listens; the server's first byte
       // says it's really there.
@@ -136,17 +134,21 @@ class MirrorSession extends ChangeNotifier {
         final first = Completer<Uint8List?>();
         final buf = BytesBuilder();
         late StreamSubscription<Uint8List> sub;
-        sub = s.listen((d) {
-          if (!first.isCompleted) {
-            first.complete(d);
-          } else {
-            buf.add(d);
-          }
-        }, onDone: () {
-          if (!first.isCompleted) first.complete(null);
-        }, onError: (_) {
-          if (!first.isCompleted) first.complete(null);
-        });
+        sub = s.listen(
+          (d) {
+            if (!first.isCompleted) {
+              first.complete(d);
+            } else {
+              buf.add(d);
+            }
+          },
+          onDone: () {
+            if (!first.isCompleted) first.complete(null);
+          },
+          onError: (_) {
+            if (!first.isCompleted) first.complete(null);
+          },
+        );
         final d = await first.future.timeout(const Duration(seconds: 2), onTimeout: () => null);
         if (d == null || d.isEmpty) {
           await sub.cancel();
@@ -296,6 +298,7 @@ class MirrorSession extends ChangeNotifier {
     _send(Uint8List.fromList([4, 0]));
     _send(Uint8List.fromList([4, 1]));
   }
+
   void home() => key(AKey.home);
   void recents() => key(AKey.appSwitch);
   void rotate() => _send(Uint8List.fromList([11]));

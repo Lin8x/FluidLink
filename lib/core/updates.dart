@@ -101,13 +101,13 @@ class Updater extends ChangeNotifier {
 
   /// The package manager's own update command, for installs it owns.
   List<String>? get managerCommand => switch (kind) {
-        InstallKind.homebrew => ['brew', 'upgrade', '--cask', 'fluidlink'],
-        InstallKind.flatpak => ['flatpak', 'update', '-y', 'io.github.lin8x.fluidlink'],
-        InstallKind.snap => ['snap', 'refresh', 'fluidlink'],
-        InstallKind.scoop => ['scoop', 'update', 'fluidlink'],
-        InstallKind.winget => ['winget', 'upgrade', '--id', 'Lin8x.FluidLink', '-e'],
-        _ => null,
-      };
+    InstallKind.homebrew => ['brew', 'upgrade', '--cask', 'fluidlink'],
+    InstallKind.flatpak => ['flatpak', 'update', '-y', 'io.github.lin8x.fluidlink'],
+    InstallKind.snap => ['snap', 'refresh', 'fluidlink'],
+    InstallKind.scoop => ['scoop', 'update', 'fluidlink'],
+    InstallKind.winget => ['winget', 'upgrade', '--id', 'Lin8x.FluidLink', '-e'],
+    _ => null,
+  };
 
   /// Checks on start when it's due: daily or weekly, with up to an hour of jitter.
   Future<void> maybeCheck() async {

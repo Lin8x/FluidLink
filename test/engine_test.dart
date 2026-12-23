@@ -53,6 +53,7 @@ void main() {
   tearDown(() async {
     a.dispose();
     b.dispose();
+    await Future.delayed(const Duration(milliseconds: 300)); // saves still in flight
     await tmp.delete(recursive: true);
   });
 
@@ -100,7 +101,10 @@ void main() {
     await c.post('/v1/fs/op', {'op': 'rename', 'path': 'Notes.txt', 'name': 'Packing.txt'});
     expect(File(p.join(b.host.root, 'Packing.txt')).existsSync(), isTrue);
 
-    final del = await c.post('/v1/fs/op', {'op': 'delete', 'paths': ['Packing.txt']}) as Map;
+    final del = await c.post('/v1/fs/op', {
+      'op': 'delete',
+      'paths': ['Packing.txt'],
+    }) as Map;
     expect(File(p.join(b.host.root, 'Packing.txt')).existsSync(), isFalse);
     await c.post('/v1/fs/op', {'op': 'restore', 'trashed': del['trashed']});
     expect(File(p.join(b.host.root, 'Packing.txt')).readAsStringSync(), 'hello');

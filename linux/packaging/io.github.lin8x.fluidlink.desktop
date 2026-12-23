@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=FluidLink
+GenericName=Phone link
+Comment=Your phone and your computers, as one
+Exec=fluidlink %U
+Icon=io.github.lin8x.fluidlink
+Terminal=false
+Categories=Utility;Network;
+Keywords=phone;android;mirror;screen;photos;files;sms;link;
+MimeType=x-scheme-handler/fluidlink;
+StartupWMClass=fluidlink
