@@ -65,6 +65,8 @@ class _MirrorWindowAppState extends State<MirrorWindowApp> with WindowListener {
       });
       setState(() => session = s);
       await s.start();
+      // A virtual screen starts at the window's size.
+      if (widget.app != null) onWindowResized();
     } catch (e) {
       setState(() => error = '$e');
     }

@@ -18,6 +18,9 @@ object Events : EventChannel.StreamHandler {
     }
 
     fun send(m: Map<String, Any?>) {
-        main.post { sink?.success(m) }
+        main.post {
+            if (sink == null) android.util.Log.d("FluidLink", "event ${m["type"]} dropped: nobody listening")
+            sink?.success(m)
+        }
     }
 }

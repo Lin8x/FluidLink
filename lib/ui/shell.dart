@@ -158,7 +158,7 @@ class _Header extends StatelessWidget {
     final pal = context.pal;
     final s = context.shape;
     final c = engine.selected;
-    final title = engine.linked.isEmpty && place == Place.home ? 'Welcome to FluidLink' : place.label;
+    final title = engine.linked.isEmpty && place == Place.home ? (s.bottomNav ? 'FluidLink' : 'Welcome to FluidLink') : place.label;
     final showDev = c != null && place != Place.home && place != Place.settings && place != Place.more;
     final n = engine.allNotifs.length;
     return Padding(

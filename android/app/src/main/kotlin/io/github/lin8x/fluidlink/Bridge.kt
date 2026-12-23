@@ -309,9 +309,13 @@ class Bridge(private val app: Application, private val engine: FlutterEngine) : 
     private fun thumb(id: String, size: Int): ByteArray? {
         val n = id.toLongOrNull() ?: return null
         val cr = app.contentResolver
-        val uri = ContentUris.withAppendedId(MediaStore.Files.getContentUri("external"), n)
         val bmp: Bitmap = if (Build.VERSION.SDK_INT >= 29) {
-            cr.loadThumbnail(uri, Size(size, size), null)
+            // Thumbnails come from the image or video collection, not the generic files one.
+            try {
+                cr.loadThumbnail(ContentUris.withAppendedId(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, n), Size(size, size), null)
+            } catch (_: Exception) {
+                cr.loadThumbnail(ContentUris.withAppendedId(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, n), Size(size, size), null)
+            }
         } else {
             @Suppress("DEPRECATION")
             MediaStore.Images.Thumbnails.getThumbnail(cr, n, MediaStore.Images.Thumbnails.MINI_KIND, null) ?: return null

@@ -88,6 +88,7 @@ class _FluidAppState extends State<FluidApp> with WidgetsBindingObserver {
   }
 
   void _onEngine() {
+    if (!mounted) return;
     setState(() {});
     final ctx = navKey.currentContext;
     if (ctx == null) return;
@@ -122,6 +123,7 @@ class _FluidAppState extends State<FluidApp> with WidgetsBindingObserver {
   @override
   void dispose() {
     _clipTimer?.cancel();
+    engine.removeListener(_onEngine);
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }

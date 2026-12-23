@@ -74,7 +74,13 @@ class MirrorSession extends ChangeNotifier {
   MirrorSession({required this.serial, this.target = const MirrorTarget.screen(), this.maxSize = 1920, this.bitRate = 8000000, this.maxFps = 60, this.stayAwake = true, this.screenOff = false});
 
   static Future<String> _serverJar() async {
-    final dir = Directory(p.join((await getApplicationSupportDirectory()).path, 'scrcpy'));
+    String base;
+    try {
+      base = (await getApplicationSupportDirectory()).path;
+    } catch (_) {
+      base = Directory.systemTemp.path; // tests and unusual systems
+    }
+    final dir = Directory(p.join(base, 'fluidlink-scrcpy'));
     await dir.create(recursive: true);
     final f = File(p.join(dir.path, 'scrcpy-server-$kScrcpyVersion'));
     if (!await f.exists() || await f.length() == 0) {
@@ -177,10 +183,11 @@ class MirrorSession extends ChangeNotifier {
       if (screenOff) setScreenPower(false);
       notifyListeners();
     } catch (e) {
-      status = 'failed';
-      error = e is AdbError ? e.message : '$e';
-      notifyListeners();
+      final msg = e is AdbError ? e.message : '$e';
       await stop();
+      status = 'failed';
+      error = msg;
+      notifyListeners();
     }
   }
 

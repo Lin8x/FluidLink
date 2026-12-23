@@ -23,7 +23,9 @@ class NotifService : NotificationListenerService() {
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
-        if (!worthSending(sbn)) return
+        val ok = worthSending(sbn)
+        android.util.Log.d("FluidLink", "notification from ${sbn.packageName}: ${if (ok) "sent" else "skipped"}")
+        if (!ok) return
         Events.send(toMap(sbn) + ("type" to "notif"))
     }
 
