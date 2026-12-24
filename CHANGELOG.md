@@ -1,6 +1,10 @@
 # Changelog
 
 Everything that changed in FluidLink, newest first.
+## 0.1.3 (2026-12-24)
+
+### Fixed
+- Show FluidLink's own icon, a dark title bar and the same logo inside the app
 ## 0.1.2 (2026-12-24)
 
 ### New
