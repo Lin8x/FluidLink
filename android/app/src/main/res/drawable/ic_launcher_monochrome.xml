@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The two shapes in one colour, for Android's themed icons (13 and newer). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="1536"
+    android:viewportHeight="1536">
+    <group
+        android:scaleX="0.88"
+        android:scaleY="0.88"
+        android:translateX="317.44"
+        android:translateY="301.6">
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M240,236 H622 A104,104 0 0 1 720.3,306 H664 A134,134 0 0 0 530,440 V660 H240 A104,104 0 0 1 136,556 V340 A104,104 0 0 1 240,236 Z" />
+        <path
+            android:fillColor="#B3FFFFFF"
+            android:pathData="M664,336 H784 A104,104 0 0 1 888,440 V732 A104,104 0 0 1 784,836 H664 A104,104 0 0 1 560,732 V440 A104,104 0 0 1 664,336 Z" />
+    </group>
+</vector>
