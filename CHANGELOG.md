@@ -1,6 +1,10 @@
 # Changelog
 
 Everything that changed in FluidLink, newest first.
+## 0.1.2 (2026-12-24)
+
+### New
+- New app icon
 ## 0.1.1 (2026-12-23)
 
 ### Documentation
