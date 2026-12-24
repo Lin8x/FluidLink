@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../app.dart';
 import '../core/discovery.dart';
+import '../core/desktop_entry.dart';
 import '../core/editors.dart';
 import '../core/engine.dart';
 import '../core/pgp.dart';
@@ -158,6 +159,18 @@ class _SettingsPageState extends State<SettingsPage> {
                 onChanged: engine.setDiscoverable,
               ),
               Tile(icon: Icons.qr_code_2_rounded, title: 'Link a device', sub: 'Find nearby, show or scan a QR code, or type it in', onTap: () => openLink(context)),
+              if (DesktopEntry.applies)
+                SwitchTile(
+                  icon: Icons.apps_rounded,
+                  title: 'Show FluidLink in the app menu',
+                  sub: 'With its icon, so the taskbar shows it too. Points at this AppImage.',
+                  value: s.appMenu,
+                  onChanged: (v) async {
+                    s.appMenu = v;
+                    await engine.save();
+                    await DesktopEntry.sync(wanted: v);
+                  },
+                ),
             ]),
             if (Platform.isAndroid)
               _card([Tile(icon: Icons.tune_rounded, title: 'Set up this phone', sub: 'Android permissions for files, notifications and texts', onTap: () => openPhoneSetup(context))]),

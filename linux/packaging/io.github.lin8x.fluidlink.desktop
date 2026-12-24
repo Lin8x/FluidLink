@@ -9,4 +9,4 @@ Terminal=false
 Categories=Utility;Network;
 Keywords=phone;android;mirror;screen;photos;files;sms;link;
 MimeType=x-scheme-handler/fluidlink;
-StartupWMClass=fluidlink
+StartupWMClass=io.github.lin8x.fluidlink

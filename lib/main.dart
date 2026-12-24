@@ -7,6 +7,7 @@ import 'package:media_kit/media_kit.dart';
 import 'package:window_manager/legacy.dart';
 
 import 'app.dart';
+import 'core/desktop_entry.dart';
 import 'core/util.dart';
 import 'mirror/window_app.dart';
 
@@ -37,5 +38,7 @@ Future<void> main(List<String> args) async {
     });
   }
   await engine.init();
+  // ignore: unawaited_futures
+  DesktopEntry.sync(wanted: engine.settings.appMenu);
   runApp(const FluidApp());
 }

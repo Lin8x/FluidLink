@@ -1,6 +1,12 @@
 #include "my_application.h"
 
 #include <flutter_linux/flutter_linux.h>
+#ifdef GDK_WINDOWING_X11
+#include <gdk/gdkx.h>
+#include <X11/Xatom.h>
+#endif
+#include <limits.h>
+#include <unistd.h>
 
 #include "flutter/generated_plugin_registrant.h"
 
@@ -16,12 +22,42 @@ static void first_frame_cb(MyApplication* self, FlView* view) {
   gtk_widget_show(gtk_widget_get_toplevel(GTK_WIDGET(view)));
 }
 
+// The app's icon (data/flutter_assets/assets/icon.png next to the executable), so the window
+// shows it even when no menu entry is installed (an AppImage that was just downloaded).
+static gchar* bundled_icon_path() {
+  char exe[PATH_MAX];
+  ssize_t n = readlink("/proc/self/exe", exe, sizeof(exe) - 1);
+  if (n <= 0) return nullptr;
+  exe[n] = 0;
+  g_autofree gchar* dir = g_path_get_dirname(exe);
+  return g_build_filename(dir, "data", "flutter_assets", "assets", "icon.png", nullptr);
+}
+
+// Plasma draws the title bar itself; ask for its dark colour scheme so the frame matches the
+// app instead of a light grey border around a black window.
+static void ask_dark_decoration(GtkWidget* widget, gpointer) {
+#ifdef GDK_WINDOWING_X11
+  GdkWindow* gw = gtk_widget_get_window(widget);
+  if (gw == nullptr || !GDK_IS_X11_WINDOW(gw)) return;
+  const gchar* schemes[] = {"/usr/share/color-schemes/BreezeDark.colors", "/usr/local/share/color-schemes/BreezeDark.colors"};
+  for (const gchar* scheme : schemes) {
+    if (!g_file_test(scheme, G_FILE_TEST_EXISTS)) continue;
+    Display* dpy = GDK_WINDOW_XDISPLAY(gw);
+    Atom prop = XInternAtom(dpy, "_KDE_NET_WM_COLOR_SCHEME", False);
+    XChangeProperty(dpy, GDK_WINDOW_XID(gw), prop, XA_STRING, 8, PropModeReplace,
+                    reinterpret_cast<const unsigned char*>(scheme), static_cast<int>(strlen(scheme)));
+    break;
+  }
+#endif
+}
+
 // Implements GApplication::activate.
 static void my_application_activate(GApplication* application) {
   MyApplication* self = MY_APPLICATION(application);
 
   GtkWindow* window =
       GTK_WINDOW(gtk_application_window_new(GTK_APPLICATION(application)));
+  g_signal_connect(window, "realize", G_CALLBACK(ask_dark_decoration), nullptr);
   gtk_window_set_default_size(window, 1280, 720);
 
   // If you want to use a header bar, uncomment the following lines.
@@ -34,6 +70,29 @@ static void my_application_activate(GApplication* application) {
   // gtk_window_set_titlebar(window, GTK_WIDGET(header_bar));
 
   gtk_window_set_title(window, "FluidLink");
+
+  // Dark GTK pieces (and no grey around the Flutter view before its first frame).
+  g_object_set(gtk_settings_get_default(), "gtk-application-prefer-dark-theme", TRUE, nullptr);
+  g_autoptr(GtkCssProvider) css = gtk_css_provider_new();
+  gtk_css_provider_load_from_data(css, "window { background-color: #000000; }", -1, nullptr);
+  gtk_style_context_add_provider_for_screen(gdk_screen_get_default(), GTK_STYLE_PROVIDER(css),
+                                            GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
+
+  g_autofree gchar* icon = bundled_icon_path();
+  if (icon != nullptr && g_file_test(icon, G_FILE_TEST_EXISTS)) {
+    // The source is 1024 px, too big for an X11 window icon: hand over the usual sizes.
+    g_autoptr(GdkPixbuf) full = gdk_pixbuf_new_from_file(icon, nullptr);
+    if (full != nullptr) {
+      GList* icons = nullptr;
+      const int sizes[] = {16, 24, 32, 48, 64, 128, 256};
+      for (int size : sizes) {
+        icons = g_list_append(icons, gdk_pixbuf_scale_simple(full, size, size, GDK_INTERP_BILINEAR));
+      }
+      gtk_window_set_default_icon_list(icons);
+      gtk_window_set_icon_list(window, icons);
+      g_list_free_full(icons, g_object_unref);
+    }
+  }
 
   g_autoptr(FlDartProject) project = fl_dart_project_new();
   fl_dart_project_set_dart_entrypoint_arguments(

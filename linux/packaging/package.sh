@@ -85,6 +85,7 @@ fi
 exec "$here/usr/bin/fluidlink" "$@"
 RUN
 chmod +x "$a/AppRun"
+chmod -R a+rX "$a"
 tool=${APPIMAGETOOL:-appimagetool}
 ARCH=x86_64 $tool --no-appstream -u "gh-releases-zsync|Lin8x|FluidLink|latest|FluidLink-Linux-x86_64.AppImage.zsync" "$a" out/FluidLink-Linux-x86_64.AppImage
 mv -f ./*.zsync out/ 2>/dev/null || true

@@ -41,6 +41,7 @@ flutter:
   generate: false
   assets:
     - assets/logo.svg
+    - assets/icon.png
     - assets/scrcpy/
   fonts:
     - family: Roboto Flex

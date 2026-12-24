@@ -199,7 +199,7 @@ class Mirrors extends ChangeNotifier {
       String q(String s) => '"${s.replaceAll(r'\', r'\\').replaceAll('"', r'\"').replaceAll(r'$', r'\$').replaceAll('`', r'\`')}"';
       final entry =
           '[Desktop Entry]\nType=Application\nName=$label\nComment=${peer.name} through FluidLink\n'
-          'Exec=${q(exe)} ${args.map(q).join(' ')}\nIcon=${icon ?? 'io.github.lin8x.fluidlink'}\nCategories=Utility;\nStartupWMClass=fluidlink\n';
+          'Exec=${q(exe)} ${args.map(q).join(' ')}\nIcon=${icon ?? 'io.github.lin8x.fluidlink'}\nCategories=Utility;\nStartupWMClass=io.github.lin8x.fluidlink\n';
       final apps = Directory(p.join(home, '.local', 'share', 'applications'));
       await apps.create(recursive: true);
       final f = File(p.join(apps.path, '$id.desktop'));

@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'layout.dart';
@@ -12,7 +11,9 @@ class Logo extends StatelessWidget {
   final double size;
   const Logo({super.key, this.size = 40});
   @override
-  Widget build(BuildContext context) => SvgPicture.asset('assets/logo.svg', width: size, height: size);
+  // The rendered app icon itself, so the logo in the app always matches the one on your desktop
+  // (the SVG's gradients and clip paths don't render the same in Flutter).
+  Widget build(BuildContext context) => Image.asset('assets/icon.png', width: size, height: size, filterQuality: FilterQuality.medium, isAntiAlias: true);
 }
 
 IconData deviceIcon(String kind, [String os = '']) {

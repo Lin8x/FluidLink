@@ -197,6 +197,9 @@ class Settings {
 
   String? selectedPeer;
 
+  /// Linux AppImage: keep FluidLink in the app menu (with its icon).
+  bool appMenu = true;
+
   Map<String, dynamic> toJson() => {
     'deviceName': deviceName,
     'onboarded': onboarded,
@@ -218,6 +221,7 @@ class Settings {
     'pinned': pinnedApps,
     'recent': recentApps,
     'selected': selectedPeer,
+    'appMenu': appMenu,
   };
 
   static Settings fromJson(Map j) {
@@ -242,6 +246,7 @@ class Settings {
     s.pinnedApps = List<String>.from(j['pinned'] ?? const []);
     s.recentApps = List<String>.from(j['recent'] ?? const []);
     s.selectedPeer = j['selected'];
+    s.appMenu = j['appMenu'] ?? true;
     return s;
   }
 }
