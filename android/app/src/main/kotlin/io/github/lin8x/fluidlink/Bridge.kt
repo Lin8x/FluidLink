@@ -27,6 +27,7 @@ import android.media.session.MediaController
 import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
 import android.net.Uri
+import android.net.wifi.WifiManager
 import android.os.BatteryManager
 import android.os.Build
 import android.os.Bundle
@@ -62,6 +63,14 @@ class Bridge(private val app: Application, private val engine: FlutterEngine) : 
     private var alarmVolume = -1
 
     fun attach() {
+        // Android drops Wi-Fi broadcasts and multicast for apps without this lock, so without it
+        // the phone can't hear computers announcing themselves (before the first link, too).
+        try {
+            (app.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager).createMulticastLock("fluidlink-discovery").apply {
+                setReferenceCounted(false)
+                acquire()
+            }
+        } catch (_: Exception) {}
         MethodChannel(engine.dartExecutor.binaryMessenger, "fluidlink/native").setMethodCallHandler(this)
         EventChannel(engine.dartExecutor.binaryMessenger, "fluidlink/events").setStreamHandler(Events)
         watch()

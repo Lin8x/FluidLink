@@ -147,8 +147,14 @@ Both screens then show the same **6-digit code**. Check it and approve on the ot
 phone, choose what the computer can use. Rename, test or unlink devices in **Settings › Linked
 devices**; unlinking takes effect right away on both sides.
 
-Firewall: FluidLink uses **TCP and UDP port 47830** on your local network. Over the internet, use a
-VPN and link by address. More in [docs/linking.md](docs/linking.md).
+Firewall: FluidLink uses **TCP and UDP port 47830** on your local network. If devices don't find
+each other, a firewall on the computer is the usual reason (the app shows this under **Link › Find
+nearby** when nothing turns up). On Linux with ufw: `sudo ufw allow 47830/tcp && sudo ufw allow 47830/udp`
+(after installing the .deb, `sudo ufw allow FluidLink` does the same); with firewalld:
+`sudo firewall-cmd --permanent --add-port=47830/tcp --add-port=47830/udp && sudo firewall-cmd --reload`.
+Windows and macOS ask the first time FluidLink starts: choose Allow. Guest Wi-Fi networks often keep
+devices apart; use the main network. Over the internet, use a VPN and link by address. More in
+[docs/linking.md](docs/linking.md).
 
 ## Screen sharing
 

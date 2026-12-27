@@ -31,6 +31,14 @@ cp -r "$bundle"/. "$d/opt/fluidlink/"
 ln -s /opt/fluidlink/fluidlink "$d/usr/bin/fluidlink"
 cp "$desktop" "$d/usr/share/applications/"
 cp "$icon" "$d/usr/share/icons/hicolor/256x256/apps/$id.png"
+# A ufw profile, so a firewall can be opened for FluidLink with: sudo ufw allow FluidLink
+mkdir -p "$d/etc/ufw/applications.d"
+cat > "$d/etc/ufw/applications.d/fluidlink" <<'UFW'
+[FluidLink]
+title=FluidLink
+description=Links your phone and computers: finding each other (UDP) and connections (TCP)
+ports=47830/tcp|47830/udp
+UFW
 size=$(du -sk "$d/opt" | cut -f1)
 cat > "$d/DEBIAN/control" <<CONTROL
 Package: fluidlink

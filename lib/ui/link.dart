@@ -8,6 +8,7 @@ import 'package:qr/qr.dart';
 import '../app.dart';
 import '../core/discovery.dart';
 import '../core/engine.dart';
+import '../core/firewall.dart';
 import '../core/util.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -72,6 +73,7 @@ class _LinkSheetState extends State<LinkSheet> {
           'scan' => _Scan(onLink: _fromLink),
           'type' => _TypeIn(onPair: _pair, onLink: _fromLink),
           _ => _Nearby(
+            onMode: (m) => setState(() => mode = m),
             onPick: (d) => _pair(host: d.address, port: d.port, fp: d.fingerprint, name: d.name, kind: d.kind),
           ),
         },
@@ -84,7 +86,8 @@ class _LinkSheetState extends State<LinkSheet> {
 
 class _Nearby extends StatelessWidget {
   final void Function(Nearby d) onPick;
-  const _Nearby({required this.onPick});
+  final void Function(String mode) onMode;
+  const _Nearby({required this.onPick, required this.onMode});
   @override
   Widget build(BuildContext context) => Watch(
     also: engine.discovery,
@@ -121,11 +124,7 @@ class _Nearby extends StatelessWidget {
                 trailing: const Icon(Icons.chevron_right_rounded),
                 onTap: () => onPick(d),
               ),
-            if (list.isEmpty)
-              const Padding(
-                padding: EdgeInsets.fromLTRB(10, 6, 10, 12),
-                child: Mut('Nothing yet. Open FluidLink on the other device and keep it on the same Wi-Fi. For another network or a VPN like Tailscale, use the QR code or type it in.', size: 14),
-              ),
+            if (list.isEmpty) _NothingFound(onMode: onMode),
           ],
         ),
       );
@@ -404,6 +403,113 @@ class _AttemptView extends StatelessWidget {
         ],
         if (a.status == 'declined' || a.status == 'failed') ...[Mut(a.error ?? 'Nothing was linked.', size: 15), const SizedBox(height: 16), Btn('Try again', onTap: onBack)],
       ],
+    );
+  }
+}
+
+/// When nothing shows up nearby: this device's address and port, what usually gets in the way
+/// (a firewall, a guest Wi-Fi that keeps devices apart), and the other ways to link.
+class _NothingFound extends StatefulWidget {
+  final void Function(String mode) onMode;
+  const _NothingFound({required this.onMode});
+  @override
+  State<_NothingFound> createState() => _NothingFoundState();
+}
+
+class _NothingFoundState extends State<_NothingFound> {
+  List<String> addrs = [];
+  FirewallState fw = FirewallState.none;
+
+  @override
+  void initState() {
+    super.initState();
+    () async {
+      final a = await engine.addresses();
+      final f = await firewallState();
+      if (mounted) {
+        setState(() {
+          addrs = a;
+          fw = f;
+        });
+      }
+    }();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final pal = context.pal;
+    final here = addrs.isEmpty ? 'no network address' : addrs.map((a) => '$a:${engine.port}').join(', ');
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(10, 4, 10, 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Mut('Nothing found yet. Open FluidLink on the other device, on the same Wi-Fi.', size: 14),
+          const SizedBox(height: 10),
+          Tile(
+            icon: Icons.lan_rounded,
+            title: 'This ${engine.kind == 'computer' ? 'computer' : engine.kind}',
+            sub: here,
+            subLines: 2,
+            trailing: addrs.isEmpty
+                ? null
+                : IconBtn(
+                    Icons.content_copy_rounded,
+                    tip: 'Copy address',
+                    onTap: () {
+                      Clipboard.setData(ClipboardData(text: '${addrs.first}:${engine.port}'));
+                      snack(context, 'Address copied');
+                    },
+                  ),
+          ),
+          if (engine.server.port == 0)
+            Note(icon: Icons.error_outline_rounded, tint: pal.err, text: 'FluidLink couldn’t open port $kPort here, so other devices can’t reach it. ${engine.server.error ?? ''}'),
+          if (fw.blocking) ...[
+            Note(
+              icon: Icons.shield_rounded,
+              tint: pal.warn,
+              text: fw.sure
+                  ? 'This computer’s firewall (${fw.name}) blocks FluidLink’s port $kPort, so other devices can’t find or reach it. Open it with:'
+                  : 'This computer’s firewall (${fw.name}) is on and may block FluidLink’s port $kPort. If nothing shows up, open it with:',
+            ),
+            const SizedBox(height: 6),
+            Box(
+              color: pal.s2,
+              radius: 12,
+              padding: const EdgeInsets.fromLTRB(12, 6, 4, 6),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: SelectableText(
+                      fw.fix!,
+                      style: TextStyle(fontFamily: 'monospace', fontSize: 13, color: pal.ink),
+                    ),
+                  ),
+                  IconBtn(
+                    Icons.content_copy_rounded,
+                    tip: 'Copy command',
+                    onTap: () {
+                      Clipboard.setData(ClipboardData(text: fw.fix!));
+                      snack(context, 'Command copied. Run it in a terminal, then Look again.');
+                    },
+                  ),
+                ],
+              ),
+            ),
+          ],
+          const SizedBox(height: 8),
+          const Mut('Also check: both on the same Wi-Fi (not a guest network, which keeps devices apart), and on the phone FluidLink is open and allowed to use the network.', size: 13),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              Btn('Type the address instead', icon: Icons.keyboard_rounded, small: true, onTap: () => widget.onMode('type')),
+              Btn('Show QR code', icon: Icons.qr_code_2_rounded, small: true, onTap: () => widget.onMode('qr')),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }
