@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FluidLink connections mockup</title>
+<meta name="claude:search" content="Clickable prototype of how FluidLink links devices and connects them away from home. A simulated phone, computer and TV sit side by side: scan a code, compare six digits, approve, choose a PIN, then follow a step-by-step remote access guide with checks, a connection test, linked devices and security settings. Black design with blue accents, like a device pairing wizard.">
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto+Flex:opsz,wght@8..144,300;8..144,400;8..144,500;8..144,600;8..144,700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,300..600,0..1,0&display=block">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="bar">
+  <div class="brand"><img src="logo.svg" alt=""><div><h1>FluidLink connections</h1><p>Clickable mockup · draft 1 · made-up names, nothing leaves this page</p></div></div>
+  <div class="tools">
+    <label class="ctl" for="try">Start at
+      <select id="try">
+        <option value="fresh">Brand new: nothing linked</option>
+        <option value="linked">Phone and computer linked</option>
+        <option value="tv">Link a TV</option>
+        <option value="remote">Away from home is set up</option>
+        <option value="lap">Link a laptop while away</option>
+        <option value="old">An older link to upgrade</option>
+      </select>
+    </label>
+    <label class="ctl" for="loc">The phone is
+      <select id="loc"><option value="home">at home</option><option value="away">away from home</option></select>
+    </label>
+    <label class="ctl" for="fail"><input type="checkbox" id="fail"> Make the next check fail</label>
+  </div>
+</header>
+<nav class="tabs" id="tabs" aria-label="Device shown"></nav>
+<main class="stage" id="stage">
+  <figure class="dev" data-dev="phone"><div class="phone"><div class="scr" id="phone"></div></div><figcaption>Maya’s phone</figcaption></figure>
+  <figure class="dev" data-dev="tv"><div class="tv"><div class="scr" id="tv"></div></div><figcaption>Living room TV</figcaption></figure>
+  <figure class="dev" data-dev="desk"><div class="win"><div class="wt"><img src="logo.svg" alt="">FluidLink</div><div class="scr" id="desk"></div></div><figcaption>Studio PC, the computer at home</figcaption></figure>
+</main>
+<script src="app.js"></script>
+</body>
+</html>
