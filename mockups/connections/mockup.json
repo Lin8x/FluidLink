@@ -14,6 +14,7 @@
   ],
   "notes": [
     "Draft 1 (2026-12-28), from Dan's connections spec. Not built yet: the real screens wait for Dan's approval.",
+    "Draft 2 (2026-12-28), asked by Dan: Copy and Save picture on the recovery words and the linking code. Copies are marked private, are never sent by clipboard sharing, and clear after 1 minute.",
     "FluidLink has no server, web page or command line, so those connection types are left out. A linked computer that stays on at home is the meeting point.",
     "Cloudflare page names and token permissions must be checked in the live dashboard before building."
   ],

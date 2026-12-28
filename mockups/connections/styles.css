@@ -99,3 +99,4 @@ details>div{display:grid;gap:10px}
 @media(max-width:480px){.code{font-size:44px}.tools{width:100%}.ctl{width:100%}.ctl select{flex:1;max-width:none}}
 .row>.i.ok:first-child{color:var(--ok)}.row>.i.err:first-child{color:var(--err)}
 p .i{vertical-align:-6px;margin-right:4px}
+.two{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}

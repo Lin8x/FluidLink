@@ -9,6 +9,8 @@ const copy = (l, v) => `<div class="copy"><span class="tx"><small>${l}</small><c
 const pick = (on, a, v, ic, t, s, tag = '') => `<button class="row pick" role="radio" aria-checked="${!!on}" data-a="${a}" data-v="${v}">${I(ic)}<span class="tx">${tag ? `<span class="tag">${tag}</span>` : ''}<b>${t}</b><small>${s}</small></span>${I(on ? 'radio_button_checked' : 'radio_button_unchecked')}</button>`;
 const row = (ic, t, s, a = '', v = '', end = '') => a ? `<button class="row" data-a="${a}" data-v="${v}">${I(ic)}<span class="tx"><b>${t}</b><small>${s}</small></span>${end || I('chevron_right')}</button>` : `<div class="row">${I(ic)}<span class="tx"><b>${t}</b><small>${s}</small></span>${end}</div>`;
 const tog = (k, t, s) => `<button class="row" role="switch" aria-checked="${!!S.set[k]}" data-a="tog" data-v="${k}"><span class="tx"><b>${t}</b><small>${s}</small></span><span class="sw"></span></button>`;
+const saveRow = (what, v) => `<div class="two">${btn('Copy', 'copysafe', 's', v, 'content_copy')}${btn('Save picture', 'shot', 's', what, 'image')}</div>`;
+const LINKTEXT = 'fluidlink://pair?h=192.168.1.24&p=47830&c=4821-7730';
 const wait = t => `<p class="mut" role="status">${I('progress_activity', 'spin')} ${t}</p>`;
 
 const NAME = {desk: 'Studio PC', phone: 'Maya’s phone', tv: 'Living room TV', lap: 'Work laptop', old: 'Garage laptop'};
@@ -136,7 +138,7 @@ function linkPage(D) {
     return step({bar, n: 1, of: 3, t: S.linked.length > 1 ? 'Scan the code on the new device' : 'Scan the code on your computer', x: 'On it, open FluidLink and choose Link a device.', b: `${S.loc === 'away' && S.linked.length ? note('swap_horiz', 'You’re away from home. This phone can still link a new device for you.') : ''}${nearL}${more}`, main: btn('Open the camera', 'cam', 'p', '', 'photo_camera')});
   }
   const shown = S.qr === D;
-  return step({bar, n: 1, of: 3, t: 'Scan this with the other device', x: 'On it, open FluidLink and choose Link a device.', b: `${shown ? `<div class="qr">${qr()}</div><p class="mut mid">${left}</p>` : `<button class="qr off" data-a="showqr">${I('qr_code_2')}Show the code</button><p class="mut mid">It’s hidden so nobody nearby can use it.</p>`}${nearL}<details><summary>More options</summary>${copy('Address', '192.168.1.24')}${copy('Code', shown ? '4821-7730' : '••••-••••')}</details>`});
+  return step({bar, n: 1, of: 3, t: 'Scan this with the other device', x: 'On it, open FluidLink and choose Link a device.', b: `${shown ? `<div class="qr">${qr()}</div>${saveRow('code', LINKTEXT)}<p class="mut mid">${left} You still approve the device yourself.</p>` : `<button class="qr off" data-a="showqr">${I('qr_code_2')}Show the code</button><p class="mut mid">It’s hidden so nobody nearby can use it.</p>`}${nearL}<details><summary>More options</summary>${copy('Address', '192.168.1.24')}${copy('Code', shown ? '4821-7730' : '••••-••••')}</details>`});
 }
 function pinPage(D) {
   const T = S.tmp[D], v = T.pin || '';
@@ -145,8 +147,8 @@ function pinPage(D) {
 const pad = v => `<div class="pins" role="status" aria-label="${v.length} digits typed">${Array.from({length: Math.max(4, v.length)}, (_, i) => `<i class="${i < v.length ? 'on' : ''}"></i>`).join('')}</div><div class="pad">${[1, 2, 3, 4, 5, 6, 7, 8, 9, '', 0, 'x'].map(k => k === '' ? '<span></span>' : `<button data-a="key" data-v="${k}" ${k === 'x' ? 'aria-label="Delete"' : ''}>${k === 'x' ? I('backspace') : k}</button>`).join('')}</div>`;
 function wordsPage(D) {
   const T = S.tmp[D], bar = 'Recovery words';
-  if (!T.w) return step({bar, n: 1, of: 3, t: 'Get a pen and paper', x: 'You’ll write down 24 words. If you lose every device, they bring your links back. Lose every device and the words, and nobody can, not even us.', main: btn('Show the words', 'w', 'p', '1'), alt: btn('Later', 'back', 't')});
-  if (T.w === '1') return step({bar, n: 2, of: 3, t: 'Write these down in order', x: 'Don’t take a photo. Photos often end up online.', b: `<div class="words">${WORDS.map((w, i) => `<span><small>${i + 1}</small>${w}</span>`).join('')}</div>`, main: btn('I wrote them down', 'w', 'p', '2')});
+  if (!T.w) return step({bar, n: 1, of: 3, t: 'Save your recovery words', x: 'You’ll get 24 words to write down, copy or save as a picture. If you lose every device, they bring your links back. Lose every device and the words, and nobody can, not even us.', main: btn('Show the words', 'w', 'p', '1'), alt: btn('Later', 'back', 't')});
+  if (T.w === '1') return step({bar, n: 2, of: 3, t: 'Save these 24 words in order', x: 'Write them down, copy them into a password manager, or save a picture.', b: `<div class="words">${WORDS.map((w, i) => `<span><small>${i + 1}</small>${w}</span>`).join('')}</div>${saveRow('words', WORDS.map((w, i) => `${i + 1}. ${w}`).join('\n'))}<p class="mut">Anyone with these words can add a device to yours. Pictures may upload to your photo backup, so keep them somewhere private.</p>`, main: btn('I saved them', 'w', 'p', '2')});
   return step({bar, n: 3, of: 3, t: 'Which word is number 7?', x: 'A quick check that your list is right.', b: `${T.bad ? note('error', '<b>That isn’t number 7.</b><small>Look at your list, or see the words again.</small>' + btn('Show the words again', 'w', 's', '1'), 'err') : ''}<div class="chips">${['harbor', 'lemon', 'candle', 'willow'].map(w => `<button data-a="wpick" data-v="${w}">${w}</button>`).join('')}</div>`});
 }
 
@@ -286,6 +288,8 @@ const A = {
     if (top(D) !== 'dev') S.tmp[D] = {};
   },
   copy(D, v) { navigator.clipboard?.writeText(v).catch(() => {}); toast(D, 'Copied'); },
+  copysafe(D, v) { navigator.clipboard?.writeText(v).catch(() => {}); toast(D, 'Copied on this device only. Clears in 1 minute.'); },
+  shot(D, v) { toast(D, v === 'words' ? 'Picture of your words saved to Pictures' : 'Picture of the code saved to Pictures'); },
   say(D, v) { toast(D, v); },
   lm(D, v) { S.tmp[D] = {m: v}; },
   showqr(D) { S.qr = D; if (D === 'tv') S.tvcode = S.linked.includes('phone'); if (S.tmp.phone.cam) A.cam('phone'); },
