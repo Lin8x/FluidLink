@@ -136,7 +136,15 @@ class _ShellState extends State<Shell> {
               )
             : null;
         return CallbackShortcuts(
-          bindings: {const SingleActivator(LogicalKeyboardKey.keyK, control: true): () => openPalette(context), const SingleActivator(LogicalKeyboardKey.keyK, meta: true): () => openPalette(context)},
+          bindings: {
+            const SingleActivator(LogicalKeyboardKey.keyK, control: true): () => openPalette(context),
+            const SingleActivator(LogicalKeyboardKey.keyK, meta: true): () => openPalette(context),
+            // Send this computer's clipboard to the selected device.
+            const SingleActivator(LogicalKeyboardKey.keyC, control: true, shift: true): () {
+              final c = engine.selected;
+              if (c != null && c.online) sendClipboardTo(context, c);
+            },
+          },
           child: Focus(
             autofocus: true,
             child: Scaffold(
@@ -441,6 +449,8 @@ void openPalette(BuildContext context) {
     for (final d in engine.linked) (Icons.swap_horiz_rounded, 'Switch to ${d.peer.name}', () => engine.select(d.peer.id)),
     if (engine.selected?.online == true) ...[
       (Icons.ring_volume_rounded, 'Ring ${engine.selected!.peer.name}', () => ringDevice(context, engine.selected!)),
+      (Icons.content_paste_go_rounded, 'Send clipboard to ${engine.selected!.peer.name} (Ctrl+Shift+C)', () => sendClipboardTo(context, engine.selected!)),
+      (Icons.content_paste_rounded, 'Clipboard settings', () => shell.go(Place.tools)),
       (Icons.cast_rounded, 'Mirror ${engine.selected!.peer.name}', () => shell.go(Place.screen)),
     ],
     (Icons.system_update_rounded, 'Check for updates', () => updates.check(manual: true)),

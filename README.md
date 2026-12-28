@@ -53,7 +53,8 @@ window gets the phone layout, a wide one the full sidebar, on any system.
 - **Files:** the phone's storage and your computer side by side; drag and drop both ways, open a file in your own app and its saves go back to the phone, edit text files in place, copy, move, rename, and delete with undo.
 - **Notifications:** see the phone's notifications on the computer and reply from there.
 - **Texts:** read and send SMS. For full chats on every device, FluidLink recommends and opens [FluidMessages](https://github.com/Lin8x/FluidMessages).
-- **Tools:** shared clipboard, ring my phone (even on silent), send a link, media controls, battery and storage.
+- **Clipboard:** for each linked device choose Automatic (both ways), Send only, Receive only or Off, or press **Send clipboard** (Ctrl+Shift+C) to send to one device. Text and pictures; copies a password manager marks private are never sent; synced copies leave the clipboard after 2 minutes (adjustable); a short "Copied from …" note when one arrives. On the phone: the notification's **Send clipboard**, a Quick Settings tile, or **Share › FluidLink**.
+- **Tools:** ring my phone (even on silent), send a link, media controls, battery and storage.
 - **Per-computer permissions on the phone:** choose what each linked computer can use (photos, files, notifications, texts, clipboard, tools).
 - **In-app updates:** checks daily, downloads the update, checks its signature, and installs it.
 

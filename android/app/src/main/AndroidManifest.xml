@@ -59,6 +59,34 @@
             </intent-filter>
         </activity>
 
+        <!-- Send clipboard (notification action, Quick Settings tile) and Share › FluidLink -->
+        <activity
+            android:name=".ClipActivity"
+            android:exported="true"
+            android:label="FluidLink"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity="io.github.lin8x.fluidlink.clip">
+            <intent-filter android:label="Send to your computer">
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+                <data android:mimeType="image/*" />
+            </intent-filter>
+        </activity>
+
+        <service
+            android:name=".ClipTile"
+            android:exported="true"
+            android:label="Send clipboard"
+            android:icon="@drawable/ic_stat_link"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
         <service
             android:name=".LinkService"
             android:exported="false"

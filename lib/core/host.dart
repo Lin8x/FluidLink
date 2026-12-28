@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 
 import 'package:path/path.dart' as p;
 
+import 'clip.dart';
 import 'native.dart';
 import 'server.dart';
 import 'store.dart';
@@ -23,8 +24,8 @@ class Host {
   bool _ringing = false;
   Process? _ringProc;
 
-  /// Called when a linked device sets this device's clipboard, so the app doesn't echo it back.
-  void Function(String text)? onRemoteClip;
+  /// A linked device sent its clipboard: returns whether it was applied (see Engine.remoteClip).
+  bool Function(Peer from, ClipItem item, {required bool auto})? onRemoteClip;
 
   Host(this.store, this.peerOf);
 
@@ -66,17 +67,13 @@ class Host {
         events.add('photo', e);
       case 'battery':
         events.add('battery', e);
-      case 'clip':
-        setLocalClip('${e['text']}');
+      case 'sendClip':
+        onSendClip?.call(e);
     }
   }
 
-  /// This device's clipboard changed (read by the app while it's in front).
-  void setLocalClip(String text) {
-    if (text.isEmpty || text == _clip) return;
-    _clip = text;
-    if (store.settings.shareClipboard) events.add('clip', {'text': text});
-  }
+  /// The phone's "Send clipboard" (notification, tile or share sheet) with what it read.
+  void Function(Map e)? onSendClip;
 
   // ------------------------------------------------------------------ routes
 
@@ -90,7 +87,6 @@ class Host {
         'notif' || 'notifGone' => perms.notifications && store.settings.mirrorNotifications && !perms.mutedApps.contains(e['pkg']),
         'sms' => perms.messages,
         'photo' => perms.photos,
-        'clip' => perms.clipboard,
         _ => true,
       };
       return JsonRes({'last': events.last, 'events': list.where(ok).toList()});
@@ -228,10 +224,13 @@ class Host {
     });
     s.route('POST', '/v1/clip', (r) async {
       _need(r, 'clipboard');
-      final t = '${(await r.json())['text'] ?? ''}';
-      _clip = t;
-      onRemoteClip?.call(t);
-      return const JsonRes({'ok': true});
+      final b = await r.json();
+      final peer = store.peers[peerOf(r)]!;
+      final item = ClipItem.fromJson(b, from: peer.name);
+      if (item.size > (item.png != null ? kClipMaxPicture : kClipMaxText)) throw HttpError(413, 'That’s too big to put on the clipboard');
+      if (item.text != null) _clip = item.text!;
+      final applied = onRemoteClip?.call(peer, item, auto: b['auto'] == true) ?? false;
+      return JsonRes({'ok': true, 'applied': applied});
     });
 
     // Tools

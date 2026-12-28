@@ -92,6 +92,7 @@ class Peer {
   Perms perms; // what this peer may use here
   String? model; // Android model, used to find it over adb
   String? adbSerial; // last adb serial that matched it
+  String clipMode; // how this device shares its clipboard with this one (ClipMode name)
 
   Peer({
     required this.id,
@@ -106,6 +107,7 @@ class Peer {
     Perms? perms,
     this.model,
     this.adbSerial,
+    this.clipMode = 'off',
   }) : addresses = addresses ?? [],
        perms = perms ?? Perms();
 
@@ -124,6 +126,7 @@ class Peer {
     'perms': perms.toJson(),
     'model': model,
     'adb': adbSerial,
+    'clip': clipMode,
   };
   static Peer fromJson(Map j) => Peer(
     id: j['id'],
@@ -138,6 +141,7 @@ class Peer {
     perms: Perms.fromJson(j['perms']),
     model: j['model'],
     adbSerial: j['adb'],
+    clipMode: j['clip'] ?? 'off',
   );
 }
 
@@ -183,7 +187,9 @@ class Settings {
   bool editsAsCopy = true; // edits are saved back as a new version, the original kept
 
   // Sharing from this device
-  bool shareClipboard = true;
+  bool shareClipboard = true; // the global "Sync clipboard" switch
+  int clipExpire = 120; // seconds an automatically synced copy stays on this clipboard; 0 = until replaced
+  bool clipHistory = false; // keep the last few clipboard items in Tools
   bool mirrorNotifications = true;
 
   // Screen
@@ -214,6 +220,8 @@ class Settings {
     'saveFolder': saveFolder,
     'editsAsCopy': editsAsCopy,
     'shareClipboard': shareClipboard,
+    'clipExpire': clipExpire,
+    'clipHistory': clipHistory,
     'mirrorNotifications': mirrorNotifications,
     'quality': quality,
     'screenOff': screenOffWhileMirroring,
@@ -239,6 +247,8 @@ class Settings {
     s.saveFolder = j['saveFolder'];
     s.editsAsCopy = j['editsAsCopy'] ?? true;
     s.shareClipboard = j['shareClipboard'] ?? true;
+    s.clipExpire = j['clipExpire'] ?? 120;
+    s.clipHistory = j['clipHistory'] ?? false;
     s.mirrorNotifications = j['mirrorNotifications'] ?? true;
     s.quality = j['quality'] ?? 'auto';
     s.screenOffWhileMirroring = j['screenOff'] ?? false;

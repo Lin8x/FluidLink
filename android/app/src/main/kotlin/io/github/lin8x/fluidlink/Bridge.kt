@@ -155,6 +155,8 @@ class Bridge(private val app: Application, private val engine: FlutterEngine) : 
                     result.success(null)
                 }
                 "getClip" -> result.success(getClip())
+                "clipSensitive" -> result.success(clipSensitive())
+                "setClipPicture" -> result.success(setClipPicture(call.argument<String>("path") ?: ""))
                 "setClip" -> {
                     setClip(call.argument<String>("text") ?: "")
                     result.success(null)
@@ -446,6 +448,27 @@ class Bridge(private val app: Application, private val engine: FlutterEngine) : 
         } catch (_: Exception) {
             null
         }
+    }
+
+    /** Marked private (Android 13+), e.g. by a password manager: never sent. */
+    private fun clipSensitive(): Boolean {
+        if (Build.VERSION.SDK_INT < 33) return false
+        return try {
+            app.getSystemService(ClipboardManager::class.java).primaryClipDescription?.extras?.getBoolean(android.content.ClipDescription.EXTRA_IS_SENSITIVE) == true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    /** A picture from a computer, on the phone's clipboard (shared through FluidLink's file provider). */
+    private fun setClipPicture(path: String): Boolean {
+        val src = File(path)
+        if (!src.exists()) return false
+        val dest = File(app.cacheDir, "clip-in.png")
+        src.copyTo(dest, overwrite = true)
+        val uri = FileProvider.getUriForFile(app, "${app.packageName}.files", dest)
+        app.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newUri(app.contentResolver, "Picture", uri))
+        return true
     }
 
     private fun setClip(text: String) {

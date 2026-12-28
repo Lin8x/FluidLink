@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../app.dart';
 import '../core/discovery.dart';
+import '../core/clip.dart';
 import '../core/desktop_entry.dart';
 import '../core/editors.dart';
 import '../core/engine.dart';
@@ -244,14 +245,63 @@ class _SettingsPageState extends State<SettingsPage> {
             _card([
               SwitchTile(
                 icon: Icons.content_paste_rounded,
-                title: 'Shared clipboard',
-                sub: 'Copy on one device, paste on the other. Android shares the phone’s clipboard while FluidLink is open there, or when you copy inside a mirrored screen.',
+                title: 'Sync clipboard',
+                sub: 'Copies go automatically to the devices set to get them below. “Send clipboard to …” works either way. Copies a password manager marks private are never sent.',
                 value: s.shareClipboard,
                 onChanged: (v) {
                   s.shareClipboard = v;
                   engine.save();
                 },
               ),
+              Tile(
+                icon: Icons.timer_outlined,
+                title: 'Synced copies stay on the clipboard',
+                sub: 'Afterwards they’re cleared, unless you copied something else',
+                trailing: PopupMenuButton<int>(
+                  initialValue: s.clipExpire,
+                  onSelected: (v) {
+                    s.clipExpire = v;
+                    engine.save();
+                  },
+                  itemBuilder: (_) => const [
+                    PopupMenuItem(value: 120, child: Text('2 minutes')),
+                    PopupMenuItem(value: 600, child: Text('10 minutes')),
+                    PopupMenuItem(value: 3600, child: Text('1 hour')),
+                    PopupMenuItem(value: 0, child: Text('Until replaced')),
+                  ],
+                  child: Padding(padding: const EdgeInsets.all(8), child: Text({120: '2 minutes', 600: '10 minutes', 3600: '1 hour', 0: 'Until replaced'}[s.clipExpire] ?? '${s.clipExpire} s')),
+                ),
+              ),
+              SwitchTile(
+                icon: Icons.history_rounded,
+                title: 'Keep recent items',
+                sub: 'The last few copies, sent and received, in Tools › Clipboard. Kept only until FluidLink closes.',
+                value: s.clipHistory,
+                onChanged: (v) {
+                  s.clipHistory = v;
+                  if (!v) engine.clipHistory.clear();
+                  engine.save();
+                },
+              ),
+            ]),
+            if (engine.linked.isNotEmpty) ...[
+              Padding(padding: const EdgeInsets.fromLTRB(4, 6, 4, 8), child: Mut('Clipboard with each device')),
+              _card([
+                for (final c in engine.linked)
+                  Tile(
+                    icon: deviceIcon(c.peer.kind, c.peer.os),
+                    title: c.peer.name,
+                    sub: engine.clipModeOf(c.peer).hint,
+                    trailing: PopupMenuButton<ClipMode>(
+                      initialValue: engine.clipModeOf(c.peer),
+                      onSelected: (m) => engine.setClipMode(c.peer, m),
+                      itemBuilder: (_) => [for (final m in ClipMode.values) PopupMenuItem(value: m, child: Text(m.label))],
+                      child: Padding(padding: const EdgeInsets.all(8), child: Text(engine.clipModeOf(c.peer).label)),
+                    ),
+                  ),
+              ]),
+            ],
+            _card([
               SwitchTile(
                 icon: Icons.notifications_rounded,
                 title: 'Send this device’s notifications',

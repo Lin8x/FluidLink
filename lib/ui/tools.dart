@@ -4,6 +4,8 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../app.dart';
+import '../core/client.dart';
+import '../core/clip.dart';
 import '../core/engine.dart';
 import 'layout.dart';
 import 'theme.dart';
@@ -127,52 +129,7 @@ class _ToolsPageState extends State<ToolsPage> {
             ],
           ),
         ),
-        Box(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _h(context, Icons.content_paste_rounded, 'Clipboard'),
-              Mut(engine.settings.shareClipboard ? 'Shared automatically: copy on one, paste on the other.' : 'Sharing is off in Settings. Send it by hand:'),
-              const SizedBox(height: 10),
-              Field(label: 'Text to send', controller: clip, maxLines: 3),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  Btn(
-                    'Send to ${c.peer.name}',
-                    icon: Icons.send_rounded,
-                    onTap: () async {
-                      final t = clip.text.isNotEmpty ? clip.text : (await Clipboard.getData(Clipboard.kTextPlain))?.text ?? '';
-                      try {
-                        await c.post('/v1/clip', {'text': t});
-                        if (context.mounted) snack(context, 'Copied on ${c.peer.name}');
-                      } catch (e) {
-                        if (context.mounted) snack(context, '$e');
-                      }
-                    },
-                  ),
-                  Btn(
-                    'Get from ${c.peer.name}',
-                    icon: Icons.download_rounded,
-                    onTap: () async {
-                      try {
-                        final r = await c.get('/v1/clip') as Map;
-                        final t = '${r['text'] ?? ''}';
-                        await Clipboard.setData(ClipboardData(text: t));
-                        clip.text = t;
-                        if (context.mounted) snack(context, t.isEmpty ? 'Its clipboard is empty (Android shares it only while FluidLink is open there)' : 'Copied here');
-                      } catch (e) {
-                        if (context.mounted) snack(context, '$e');
-                      }
-                    },
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
+        ClipboardCard(conn: c),
         Box(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -279,4 +236,124 @@ class _ToolsPageState extends State<ToolsPage> {
       ],
     ),
   );
+}
+
+/// Send this device's clipboard to one device, choose how it syncs with that device, and see
+/// what's arrived. Modelled on Universal Clipboard, KDE Connect and Phone Link.
+class ClipboardCard extends StatelessWidget {
+  final PeerConn conn;
+  const ClipboardCard({super.key, required this.conn});
+
+  @override
+  Widget build(BuildContext context) {
+    final pal = context.pal;
+    final c = conn;
+    final s = engine.settings;
+    final mode = engine.clipModeOf(c.peer);
+    return Box(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: Row(
+              children: [
+                Icon(Icons.content_paste_rounded, color: pal.p2),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    'Clipboard',
+                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: pal.ink),
+                  ),
+                ),
+                Tooltip(
+                  message: 'Sync clipboard (all devices)',
+                  child: Switch(
+                    value: s.shareClipboard,
+                    onChanged: (v) {
+                      s.shareClipboard = v;
+                      engine.save();
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Mut(s.shareClipboard ? 'With ${c.peer.name}: ${mode.hint.toLowerCase()}.' : 'Automatic sync is off for every device. Send by hand:'),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [for (final m in ClipMode.values) Pill(m.label, on: mode == m, onTap: s.shareClipboard || m == ClipMode.off ? () => engine.setClipMode(c.peer, m) : null)],
+          ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              Btn.p('Send clipboard to ${c.peer.name}', icon: Icons.send_rounded, onTap: () => sendClipboardTo(context, c)),
+              Btn(
+                'Get ${c.peer.name}’s clipboard',
+                icon: Icons.download_rounded,
+                onTap: () async {
+                  try {
+                    final r = await c.get('/v1/clip') as Map;
+                    final t = '${r['text'] ?? ''}';
+                    if (t.isEmpty) {
+                      if (context.mounted) snack(context, '${c.peer.name}’s clipboard is empty, or it can’t be read right now (Android shares it only while FluidLink is open there)');
+                      return;
+                    }
+                    await Clipboard.setData(ClipboardData(text: t));
+                    if (context.mounted) snack(context, 'Copied from ${c.peer.name}');
+                  } catch (e) {
+                    if (context.mounted) snack(context, '$e');
+                  }
+                },
+              ),
+            ],
+          ),
+          if (c.peer.phoneLike) ...[
+            const SizedBox(height: 10),
+            const Mut(
+              'On the phone, copies go out from the FluidLink notification (Send clipboard), the Quick Settings tile, or Share › FluidLink. Android lets apps read the clipboard only while they’re open.',
+              size: 12.5,
+            ),
+          ],
+          if (s.clipHistory && engine.clipHistory.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Text(
+              'Recent',
+              style: TextStyle(fontWeight: FontWeight.w700, color: pal.mut, fontSize: 13),
+            ),
+            for (final i in engine.clipHistory.take(5))
+              Tile(
+                icon: i.png != null ? Icons.image_rounded : Icons.notes_rounded,
+                title: i.preview,
+                sub: i.from.isEmpty ? 'Copied here' : 'From ${i.from}',
+                trailing: IconBtn(
+                  Icons.content_copy_rounded,
+                  tip: 'Copy again',
+                  onTap: () async {
+                    if (i.text != null) await Clipboard.setData(ClipboardData(text: i.text!));
+                    if (context.mounted) snack(context, 'Copied');
+                  },
+                ),
+              ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Sends this device's clipboard to [c] (Tools, the device card, the palette, Ctrl+Shift+C).
+Future<void> sendClipboardTo(BuildContext context, PeerConn c) async {
+  try {
+    final item = await clips.current();
+    if (item == null) throw PeerError('The clipboard is empty');
+    await engine.sendClip(c, item);
+    if (context.mounted) snack(context, 'Clipboard sent to ${c.peer.name}', icon: Icons.content_paste_go_rounded);
+  } catch (e) {
+    if (context.mounted) snack(context, '$e');
+  }
 }

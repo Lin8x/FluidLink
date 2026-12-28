@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 
+import 'clip.dart';
 import 'client.dart';
 import 'discovery.dart';
 import 'host.dart';
@@ -263,8 +264,6 @@ class PeerConn extends ChangeNotifier {
           ...status,
           'battery': {'level': e['level'], 'charging': e['charging']},
         };
-      case 'clip':
-        engine.onRemoteClip(this, '${e['text']}');
     }
     _changes.add(e);
     if (_running) notifyListeners();
@@ -362,7 +361,7 @@ class Engine extends ChangeNotifier {
   void Function(PeerConn c, RemoteNotif n)? onRemoteNotif;
 
   /// Called when a linked device's clipboard changes (the app copies it here).
-  void Function(PeerConn c, String text)? onClip;
+  void Function(Peer from, ClipItem item)? onClip;
 
   Identity get me => store.identity;
   Settings get settings => store.settings;
@@ -704,22 +703,71 @@ class Engine extends ChangeNotifier {
 
   // ---------------------------------------------------------------- clipboard
 
-  String _lastClip = '';
+  final clipRules = ClipRules();
 
-  /// This device's clipboard changed: send it to linked devices that share it.
-  void localClip(String text) {
-    if (!settings.shareClipboard || text.isEmpty || text == _lastClip) return;
-    _lastClip = text;
-    host.setLocalClip(text);
+  /// Recent clipboard items (both ways), only when "Keep recent items" is on.
+  final List<ClipItem> clipHistory = [];
+
+  void _remember(ClipItem item) {
+    if (!settings.clipHistory) return;
+    clipHistory.removeWhere((i) => i.hash == item.hash);
+    clipHistory.insert(0, item);
+    if (clipHistory.length > 10) clipHistory.removeRange(10, clipHistory.length);
+  }
+
+  ClipMode clipModeOf(Peer p) => ClipMode.parse(p.clipMode);
+
+  Future<void> setClipMode(Peer p, ClipMode m) async {
+    p.clipMode = m.name;
+    await store.savePeers();
+    notifyListeners();
+  }
+
+  /// Any linked device gets automatic copies from this one (so the clipboard needs watching).
+  bool get clipWatched => settings.shareClipboard && store.peers.values.any((p) => clipModeOf(p).sends);
+
+  /// This device's clipboard changed: send it to every linked device set to get it (one to all).
+  /// [secret] copies (marked by a password manager) never leave the device.
+  void localClip(ClipItem item, {bool secret = false}) {
+    if (secret || !settings.shareClipboard) return;
+    if (!clipRules.takeLocal(item)) return;
+    _remember(item);
     for (final c in conns.values) {
-      if (c.online && c.peer.perms.clipboard && c.can('clipboard')) unawaited(c.post('/v1/clip', {'text': text}).catchError((_) {}));
+      if (c.online && clipModeOf(c.peer).sends && c.can('clipboard')) {
+        unawaited(c.post('/v1/clip', item.toJson(auto: true)).catchError((_) {}));
+      }
     }
   }
 
-  void onRemoteClip(PeerConn c, String text) {
-    if (!settings.shareClipboard || text == _lastClip) return;
-    _lastClip = text;
-    onClip?.call(c, text);
+  /// "Send clipboard to …": one device, on purpose, whatever its mode.
+  Future<void> sendClip(PeerConn c, ClipItem item) async {
+    if (item.isEmpty) throw PeerError('The clipboard is empty');
+    clipRules.takeLocal(item);
+    _remember(item);
+    await c.post('/v1/clip', item.toJson());
+  }
+
+  /// "Send clipboard" from the phone's notification, tile or share sheet: to the linked devices
+  /// that take its copies, or to every one online when none is set to.
+  Future<int> sendClipEverywhere(ClipItem item) async {
+    final online = conns.values.where((c) => c.online && c.can('clipboard')).toList();
+    final chosen = online.where((c) => clipModeOf(c.peer).sends).toList();
+    var n = 0;
+    for (final c in chosen.isEmpty ? online : chosen) {
+      try {
+        await sendClip(c, item);
+        n++;
+      } catch (_) {}
+    }
+    return n;
+  }
+
+  /// A copy arrived from [peer]. Returns whether it was applied here.
+  bool remoteClip(Peer peer, ClipItem item, {required bool auto}) {
+    if (!clipRules.takeRemote(item, auto: auto, mode: clipModeOf(peer), syncOn: settings.shareClipboard)) return false;
+    _remember(item);
+    onClip?.call(peer, item);
+    return true;
   }
 
   /// Every notification from every linked device, newest first.

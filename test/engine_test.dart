@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fluidlink/core/client.dart';
+import 'package:fluidlink/core/clip.dart';
 import 'package:fluidlink/core/engine.dart';
 import 'package:path/path.dart' as p;
 
@@ -148,15 +149,56 @@ void main() {
     c.close();
   });
 
-  test('clipboard and events arrive by long polling', () async {
+  test('automatic clipboard sync follows each side\'s mode, and doesn\'t bounce back', () async {
     await link();
-    final c = a.conns[b.me.id]!;
-    await waitFor(() => c.online);
-    final got = Completer<String>();
-    a.onClip = (_, t) => got.complete(t);
-    await Future.delayed(const Duration(milliseconds: 200));
-    b.localClip('copied on b');
-    expect(await got.future.timeout(const Duration(seconds: 10)), 'copied on b');
+    final ab = a.conns[b.me.id]!, ba = b.conns[a.me.id]!;
+    await waitFor(() => ab.online && ba.online);
+    final atA = <String>[], atB = <String>[];
+    a.onClip = (_, i) => atA.add(i.text ?? '');
+    b.onClip = (_, i) => atB.add(i.text ?? '');
+    b.host.onRemoteClip = (from, item, {required auto}) => b.remoteClip(from, item, auto: auto);
+    a.host.onRemoteClip = (from, item, {required auto}) => a.remoteClip(from, item, auto: auto);
+
+    // Both off (the default): nothing moves on its own.
+    b.localClip(ClipItem(text: 'one'));
+    await Future.delayed(const Duration(milliseconds: 400));
+    expect(atA, isEmpty);
+
+    // b sends, a only receives: b's copies arrive at a.
+    await b.setClipMode(b.store.peers[a.me.id]!, ClipMode.send);
+    await a.setClipMode(a.store.peers[b.me.id]!, ClipMode.receive);
+    b.localClip(ClipItem(text: 'two'));
+    await waitFor(() => atA.contains('two'));
+
+    // a's own copies don't go to b (a doesn't send), and the copy that just arrived isn't sent back.
+    a.localClip(ClipItem(text: 'two'));
+    a.localClip(ClipItem(text: 'three'));
+    await Future.delayed(const Duration(milliseconds: 400));
+    expect(atB, isEmpty);
+
+    // A secret copy never leaves.
+    b.localClip(ClipItem(text: 'hunter2'), secret: true);
+    await Future.delayed(const Duration(milliseconds: 400));
+    expect(atA, isNot(contains('hunter2')));
+
+    // "Send clipboard to …" works whatever the mode.
+    await a.sendClip(ab, ClipItem(text: 'on purpose'));
+    await waitFor(() => atB.contains('on purpose'));
+  });
+
+  test('the global switch stops automatic copies', () async {
+    await link();
+    final ab = a.conns[b.me.id]!, ba = b.conns[a.me.id]!;
+    await waitFor(() => ab.online && ba.online);
+    final atA = <String>[];
+    a.onClip = (_, i) => atA.add(i.text ?? '');
+    a.host.onRemoteClip = (from, item, {required auto}) => a.remoteClip(from, item, auto: auto);
+    await b.setClipMode(b.store.peers[a.me.id]!, ClipMode.auto);
+    await a.setClipMode(a.store.peers[b.me.id]!, ClipMode.auto);
+    a.settings.shareClipboard = false;
+    b.localClip(ClipItem(text: 'blocked'));
+    await Future.delayed(const Duration(milliseconds: 400));
+    expect(atA, isEmpty);
   });
 
   test('linking turned off still accepts a valid one-time code, once', () async {

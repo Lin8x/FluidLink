@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'core/clip_service.dart';
 import 'core/engine.dart';
 import 'core/updates.dart';
 import 'ui/layout.dart';
@@ -12,6 +13,7 @@ import 'ui/widgets.dart';
 
 final engine = Engine();
 final updates = Updater(engine);
+final clips = ClipService(engine, (m) => messengerKey.currentState?.showSnackBar(SnackBar(content: Text(m), duration: const Duration(seconds: 3))));
 final navKey = GlobalKey<NavigatorState>();
 final messengerKey = GlobalKey<ScaffoldMessengerState>();
 
@@ -33,46 +35,14 @@ class FluidApp extends StatefulWidget {
 
 class _FluidAppState extends State<FluidApp> with WidgetsBindingObserver {
   Object? _pairShown;
-  Timer? _clipTimer;
-  String _lastClip = '';
-  bool _front = true;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     engine.addListener(_onEngine);
-    engine.onClip = (c, text) {
-      _lastClip = text;
-      Clipboard.setData(ClipboardData(text: text));
-    };
-    engine.host.onRemoteClip = (text) {
-      _lastClip = text;
-      Clipboard.setData(ClipboardData(text: text));
-    };
-    _watchClipboard();
+    clips.start();
     unawaited(updates.maybeCheck());
-  }
-
-  /// The clipboard is read only while FluidLink is in front (Android allows nothing else), and
-  /// checked when it comes to the front, so nothing runs while it's hidden.
-  void _watchClipboard() {
-    _clipTimer?.cancel();
-    if (!_front) return;
-    _readClip();
-    _clipTimer = Timer.periodic(const Duration(milliseconds: 1500), (_) => _readClip());
-  }
-
-  Future<void> _readClip() async {
-    if (!engine.settings.shareClipboard) return;
-    try {
-      final d = await Clipboard.getData(Clipboard.kTextPlain);
-      final t = d?.text ?? '';
-      if (t.isNotEmpty && t != _lastClip) {
-        _lastClip = t;
-        engine.localClip(t);
-      }
-    } catch (_) {}
   }
 
   @override
@@ -80,9 +50,9 @@ class _FluidAppState extends State<FluidApp> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState s) {
-    _front = s == AppLifecycleState.resumed;
-    _watchClipboard();
-    if (_front) {
+    final front = s == AppLifecycleState.resumed;
+    clips.setFront(front);
+    if (front) {
       engine.discovery.search();
       for (final c in engine.conns.values) {
         c.poke();
@@ -133,7 +103,7 @@ class _FluidAppState extends State<FluidApp> with WidgetsBindingObserver {
 
   @override
   void dispose() {
-    _clipTimer?.cancel();
+    clips.dispose();
     engine.removeListener(_onEngine);
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();

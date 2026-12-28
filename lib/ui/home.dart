@@ -255,6 +255,7 @@ class _Hero extends StatelessWidget {
         if (c.can('photos')) Btn('Photos', icon: Icons.photo_library_rounded, small: true, onTap: () => shell.go(Place.photos)),
         if (c.can('files')) Btn('Files', icon: Icons.folder_rounded, small: true, onTap: () => shell.go(Place.files)),
         if (c.can('messages')) Btn('Messages', icon: Icons.chat_rounded, small: true, onTap: () => shell.go(Place.messages)),
+        if (c.can('clipboard')) Btn('Send clipboard', icon: Icons.content_paste_go_rounded, small: true, onTap: () => sendClipboardTo(context, c)),
         if (c.can('tools')) Btn('Ring', icon: Icons.ring_volume_rounded, small: true, onTap: () => ringDevice(context, c)),
       ] else ...[
         Btn.p('Reconnect', icon: Icons.refresh_rounded, small: true, onTap: c.poke),
