@@ -2,10 +2,10 @@
   "name": "both-ways",
   "title": "Seeing and controlling a computer from the phone, with each device's own switches",
   "artifact": "https://claude.ai/artifact/JNBckQhCVsap8T3n8BUa6Y",
-  "status": "draft",
-  "approved": null,
-  "version": null,
-  "commit": null,
+  "status": "approved",
+  "approved": "2026-12-29",
+  "version": "0.4.0",
+  "commit": "776c442",
   "sources": [],
   "screens": [
     "Phone: Screen page, waiting for the PC, live (trackpad, keys, zoom, second screen, turned sideways, look only), turned off on the PC, PC locked",
@@ -16,7 +16,8 @@
     "The switches are per linked device and are checked on the device whose screen it is. While a device is connected, access can only be taken away, so a phone in control can't give itself more.",
     "Linux with X11 needs no system prompt. With Wayland the desktop asks (RemoteDesktop portal, persist_mode 2 and a restore token); KDE bug reports say it sometimes forgets, so unattended use there still has to be tried.",
     "Windows can't show the lock screen or admin prompts to a normal app; that would need a system service.",
-    "Not in this draft: sound, computer to computer, Mac."
+    "Not in this draft: sound, computer to computer, Mac.",
+    "Approved by Dan on 2026-12-29 (draft 1)."
   ],
   "superseded_by": null
 }
