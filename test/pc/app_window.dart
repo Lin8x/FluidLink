@@ -8,6 +8,7 @@ import 'dart:io';
 import 'package:fluidlink/core/store.dart';
 import 'package:fluidlink/main.dart' as app;
 import 'package:fluidlink/mirror/mirror_view.dart';
+import 'package:fluidlink/mirror/scrcpy.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 import 'package:window_manager/legacy.dart';
@@ -63,12 +64,47 @@ Future<void> check(String name) async {
   stdout.writeln('OK $name: $why');
 }
 
+/// Whether swiping up and holding, over an app on the phone's own screen, shows the recent apps.
+Future<bool> recentsWork(String name) async {
+  await sh('input -d 0 keyevent KEYCODE_WAKEUP; wm dismiss-keyguard; am start --user current --display 0 -a android.settings.SETTINGS');
+  await Future.delayed(const Duration(seconds: 4));
+  final size = RegExp(r'(\d+)x(\d+)').firstMatch(await sh('wm size'))!;
+  final x = int.parse(size[1]!) ~/ 2, h = int.parse(size[2]!);
+  final up = [for (var i = 1; i <= 6; i++) 'input motionevent MOVE $x ${h - 5 - h * i ~/ 14}'].join('; ');
+  await sh('input motionevent DOWN $x ${h - 5}; $up; sleep 1; input motionevent MOVE $x ${h - 6 - h * 6 ~/ 14}; input motionevent UP $x ${h - 6 - h * 6 ~/ 14}');
+  await Future.delayed(const Duration(seconds: 3));
+  await sh('uiautomator dump /data/local/tmp/ui.xml');
+  final ui = await sh('cat /data/local/tmp/ui.xml');
+  final png = await Process.run('adb', ['-s', serial, 'exec-out', 'screencap', '-p'], stdoutEncoding: null);
+  await File(p.join(shots, '$name.png')).writeAsBytes(png.stdout as List<int>);
+  final ok = RegExp(r'launcher[^"]*:id/(overview_panel|snapshot|overview_actions_view)').hasMatch(ui);
+  stdout.writeln('recent apps, $name: ${ok ? 'work' : 'DO NOT WORK'}');
+  await sh('input keyevent KEYCODE_HOME');
+  return ok;
+}
+
+/// Locks and unlocks the phone while an app window is open.
+Future<void> lock() async {
+  await sh('input -d 0 keyevent KEYCODE_SLEEP');
+  await Future.delayed(const Duration(seconds: 4));
+  await sh('input -d 0 keyevent KEYCODE_WAKEUP; wm dismiss-keyguard');
+  await Future.delayed(const Duration(seconds: 3));
+}
+
+/// How app windows were until 0.4.0: with a launcher and a navigation bar of their own.
+class Before extends MirrorSession {
+  Before() : super(serial: serial, target: MirrorTarget.app(pkg));
+  @override
+  List<String> serverArgs() => [...super.serverArgs(), 'vd_system_decorations=true'];
+}
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final store = Store();
   await store.load();
   store.peers['maya'] = Peer(id: 'maya', name: 'Maya’s phone', kind: 'phone', os: 'Android', fingerprint: 'x', secret: 'x', adbSerial: serial);
   await store.savePeers();
+  if (!await recentsWork('phone-1-before')) stdout.writeln('The gesture test itself does not work here');
   await app.main(['--mirror=maya', '--app=$pkg', '--title=Clock']);
   try {
     await check('1-opened');
@@ -78,6 +114,29 @@ Future<void> main() async {
     await check('3-small');
     await windowManager.setFullScreen(true);
     await check('4-whole-screen');
+    if (!await recentsWork('phone-2-window-open')) throw StateError('recent apps while the window is open');
+    await lock();
+    final s = (view()!.widget as MirrorView).session;
+    var closed = false;
+    s.onAppClosed = () => closed = true;
+    await sh('am force-stop --user current $pkg');
+    for (var i = 0; i < 20 && !closed; i++) {
+      await Future.delayed(const Duration(seconds: 1));
+    }
+    if (!closed) throw StateError('the window noticed that the app was closed');
+    await s.stop();
+    await Future.delayed(const Duration(seconds: 3));
+    if ((await sh('dumpsys display')).contains('DisplayInfo{"scrcpy"')) throw StateError('the virtual screen is gone after closing');
+    if (!await recentsWork('phone-3-window-closed')) throw StateError('recent apps after the window closed');
+    // Only to know: does the old way break them here?
+    final old = Before();
+    await old.start();
+    await Future.delayed(const Duration(seconds: 6));
+    await lock();
+    await recentsWork('phone-4-old-way-open');
+    await old.stop();
+    await Future.delayed(const Duration(seconds: 3));
+    await recentsWork('phone-5-old-way-closed');
     stdout.writeln('ALL OK');
     exit(0);
   } catch (e, st) {

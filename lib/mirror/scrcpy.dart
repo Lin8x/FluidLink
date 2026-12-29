@@ -112,6 +112,9 @@ class MirrorSession extends ChangeNotifier {
     'clipboard_autosync=true',
     if (stayAwake) 'stay_awake=true',
     if (target.virtual) ...['new_display=${target.width}x${target.height}/${target.dpi}', 'vd_destroy_content=true', 'flex_display=true'],
+    // No navigation bar and launcher there: they can upset the phone's own (its swipe up for
+    // recent apps stops working). And no keyboard on the phone while typing here.
+    if (target.virtual) ...['vd_system_decorations=false', 'display_ime_policy=hide'],
     'raw_stream=true',
     'send_dummy_byte=true',
     'send_frame_meta=true',
@@ -213,6 +216,7 @@ class MirrorSession extends ChangeNotifier {
       if (activity == null) throw AdbError('It isn’t installed for the person using the phone now');
       final r = await Adb.out(['shell', "am start --user current --display $id $what -n '$activity' 2>&1"], serial: serial);
       if (r.contains('Error') || r.contains('Exception')) throw AdbError(r.trim().split('\n').last);
+      unawaited(_watchApp(id));
     } catch (e) {
       if (status != 'live') return;
       debugPrint('open $pkg: $e');
@@ -222,6 +226,44 @@ class MirrorSession extends ChangeNotifier {
       error = msg;
       notifyListeners();
     }
+  }
+
+  /// The app was closed, on its screen or on the phone.
+  VoidCallback? onAppClosed;
+
+  /// Nothing else is on the app's screen, so without the app it would stay black.
+  Future<void> _watchApp(int id) async {
+    var seen = false, gone = 0;
+    while (status == 'live') {
+      await Future.delayed(const Duration(seconds: 2));
+      if (status != 'live') return;
+      final bool there;
+      try {
+        there = hasTask(await Adb.out(['shell', 'dumpsys activity activities | grep -E "^Display #|\\* Task[{]"'], serial: serial), id);
+      } catch (_) {
+        continue;
+      }
+      if (there) {
+        seen = true;
+        gone = 0;
+      } else if (seen && ++gone == 2) {
+        return onAppClosed?.call();
+      }
+    }
+  }
+
+  /// Whether an app is on screen [id], from the lines of `dumpsys activity activities`.
+  static bool hasTask(String out, int id) {
+    var here = false;
+    for (final l in const LineSplitter().convert(out)) {
+      final d = RegExp(r'^Display #(\d+)').firstMatch(l);
+      if (d != null) {
+        here = d[1] == '$id';
+      } else if (here && l.contains('* Task{')) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /// The activity in the output of `cmd package resolve-activity --brief`.
@@ -251,6 +293,7 @@ class MirrorSession extends ChangeNotifier {
       unawaited(c.done.then((_) => gone(), onError: (_) => gone()));
       c.listen((_) {}, onDone: gone, onError: (_) => gone());
       // Every player starts with a full picture, also one that joins in the middle.
+      c.add(kFiller);
       c.add(_tail.replay);
       _players.add(c);
     });
@@ -377,8 +420,9 @@ class MirrorSession extends ChangeNotifier {
     send(Uint8List.fromList([4, 1]));
   }
 
-  void home() => key(AKey.home);
-  void recents() => key(AKey.appSwitch);
+  // An app's own screen has neither; these would reach the phone's screen.
+  void home() => target.virtual ? null : key(AKey.home);
+  void recents() => target.virtual ? null : key(AKey.appSwitch);
   void rotate() => send(Uint8List.fromList([11]));
   void notificationsPanel() => send(Uint8List.fromList([5]));
   void settingsPanel() => send(Uint8List.fromList([6]));

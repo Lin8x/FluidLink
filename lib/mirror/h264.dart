@@ -80,6 +80,13 @@ class H264Tail {
 /// of the next picture, so the last one before a screen stands still would not show.
 const kPictureEnd = [0, 0, 0, 1, 9, 0xf0];
 
+/// Filler that every decoder skips, sent before anything else. The video player reads 32 KB
+/// before it starts, and a still, simple screen may never send that much.
+final kFiller = Uint8List(66 << 10)
+  ..fillRange(0, 66 << 10, 0xff)
+  ..setAll(0, [0, 0, 0, 1, 12])
+  ..last = 0x80;
+
 /// Takes scrcpy's packets apart (a 12-byte header before each: time and flags, then the size),
 /// and gives back the plain H.264 stream with [kPictureEnd] after every picture.
 class ScrcpyPackets {

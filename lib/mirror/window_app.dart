@@ -87,6 +87,7 @@ class _MirrorWindowAppState extends State<MirrorWindowApp> with WindowListener {
           stayAwake: store.settings.keepAwake,
         );
       }
+      s.onAppClosed = () => unawaited(s.stop().whenComplete(windowManager.close));
       s.onPhoneClipboard = (t) => Clipboard.setData(ClipboardData(text: t));
       s.addListener(() {
         if (mounted) setState(() {});
@@ -236,8 +237,8 @@ class _MirrorWindowAppState extends State<MirrorWindowApp> with WindowListener {
                   children: [
                     for (final (i, t, f) in <(IconData, String, VoidCallback)>[
                       (Icons.arrow_back_rounded, 'Back', s.back),
-                      (Icons.circle_outlined, 'Home', s.home),
-                      (Icons.crop_square_rounded, 'Recents', s.recents),
+                      if (widget.app == null) (Icons.circle_outlined, 'Home', s.home),
+                      if (widget.app == null) (Icons.crop_square_rounded, 'Recents', s.recents),
                       if (s.overAdb && widget.app == null) (Icons.screen_rotation_rounded, 'Rotate', s.rotate),
                       if (!s.canControl && s is PhoneShare && s.status == 'live') (Icons.touch_app_rounded, 'Turn on control on the phone', () => unawaited(s.askControl().catchError((_) {}))),
                       (Icons.fullscreen_rounded, 'Full screen (F11)', _toggleFull),

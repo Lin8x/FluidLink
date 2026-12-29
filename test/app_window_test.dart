@@ -18,4 +18,21 @@ void main() {
     expect(MirrorSession.launchActivity(out, 'org.example.app'), r'org.example.app/.ui.Main$Start');
     expect(MirrorSession.launchActivity('No activity found\n', 'org.example.app'), null);
   });
+
+  test('knows whether the app is still on its screen', () {
+    const out =
+        'Display #6 (activities from top to bottom):\n  * Task{1 #2 type=standard}\nDisplay #0 (activities from top to bottom):\n  * Task{3 #4 type=home}\nDisplay #7 (activities from top to bottom):\n';
+    expect(
+      [
+        for (final id in [6, 0, 7, 8]) MirrorSession.hasTask(out, id),
+      ],
+      [true, true, false, false],
+    );
+  });
+
+  test('an app’s screen gets no launcher and never sends Home or Recents to the phone', () {
+    final s = MirrorSession(serial: 'x', target: const MirrorTarget.app('org.example.app'));
+    expect(s.serverArgs(), contains('vd_system_decorations=false'));
+    expect(MirrorSession(serial: 'x').serverArgs().join(), isNot(contains('vd_')));
+  });
 }

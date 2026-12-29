@@ -16,10 +16,12 @@ for _ in $(seq 60); do [[ $(a am get-current-user | tr -d '\r') == "$user" ]] &&
 sleep 20
 a pm install-existing --user "$user" "$APP"
 a pm uninstall -k --user 0 "$APP"
+a cmd overlay enable-exclusive --user "$user" --category com.android.internal.systemui.navbar.gestural
+sleep 5
 home=$(mktemp -d)
 code=0
 HOME=$home XDG_DATA_HOME=$home/data XDG_CONFIG_HOME=$home/config LIBGL_ALWAYS_SOFTWARE=1 GDK_BACKEND=x11 \
-  timeout 420 xvfb-run -a -s "-screen 0 1280x900x24" dbus-run-session -- bash -c 'openbox & sleep 1; build/linux/x64/debug/bundle/fluidlink' || code=$?
+  timeout 700 xvfb-run -a -s "-screen 0 1280x900x24" dbus-run-session -- bash -c 'openbox & sleep 1; build/linux/x64/debug/bundle/fluidlink' || code=$?
 rm -rf "$home"
 adb -s "$serial" exec-out screencap -p > "$SHOTS/phone.png" || true
 adb -s "$serial" logcat -d > "$SHOTS/logcat.txt" || true
