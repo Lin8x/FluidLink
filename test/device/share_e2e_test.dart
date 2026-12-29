@@ -206,6 +206,8 @@ void main() {
     await waitFor(() async => (await tree()).contains('Network'), 'the settings');
     Future<void> drag(double from, double to) async {
       final x = s!;
+      // Reading the screen switches control off and on again; the news of that takes a moment.
+      await Future.delayed(const Duration(seconds: 2));
       await waitFor(() => x.control, 'control after reading the screen');
       await Future.delayed(const Duration(seconds: 1));
       x.touch(0, x.videoW * .5, x.videoH * from);
@@ -246,8 +248,9 @@ void main() {
     }
 
     Future<bool> wide() async {
-      final m = RegExp(r'cur=(\d+)x(\d+)').firstMatch(await sh('dumpsys window displays'));
-      return m != null && int.parse(m[1]!) > int.parse(m[2]!);
+      // The phone's own screen and the shared copy are both listed, in any order.
+      final all = RegExp(r'cur=(\d+)x(\d+)').allMatches(await sh('dumpsys window displays'));
+      return all.any((m) => int.parse(m[1]!) > int.parse(m[2]!));
     }
 
     await sh('am start -a android.settings.SETTINGS');
