@@ -15,13 +15,15 @@ import '../core/pgp.dart';
 import '../core/updates.dart';
 import '../core/util.dart';
 import '../mirror/adb.dart';
+import 'away.dart';
+import 'devices.dart';
 import 'firewall_card.dart';
 import 'home.dart';
 import 'layout.dart';
 import 'link.dart';
 import 'screen.dart';
+import 'security.dart';
 import 'theme.dart';
-import 'tools.dart';
 import 'widgets.dart';
 
 /// Settings, grouped and searchable, like the mockup.
@@ -41,6 +43,7 @@ class _Group {
 const _groups = [
   _Group('device', 'This device', Icons.badge_rounded, ['name', 'linking', 'discover', 'qr', 'nearby']),
   _Group('linked', 'Linked devices', Icons.devices_rounded, ['unlink', 'rename', 'test', 'connection', 'permissions']),
+  _Group('security', 'Security', Icons.lock_rounded, ['pin', 'password', 'lock', 'fingerprint', 'public', 'vpn', 'tunnel', 'away', 'cloudflare', 'encryption']),
   _Group('sharing', 'Sharing', Icons.share_rounded, ['clipboard', 'notifications', 'permissions']),
   _Group('screen', 'Screen', Icons.cast_rounded, ['quality', 'adb', 'wireless', 'debugging', 'awake', 'screen off']),
   _Group('photos', 'Photos and files', Icons.photo_library_rounded, ['editor', 'save', 'folder', 'edits']),
@@ -177,7 +180,7 @@ class _SettingsPageState extends State<SettingsPage> {
             ]),
             if (Platform.isAndroid)
               _card([Tile(icon: Icons.tune_rounded, title: 'Set up this phone', sub: 'Android permissions for files, notifications and texts', onTap: () => openPhoneSetup(context))]),
-            Mut('Firewall: FluidLink uses TCP and UDP port $kPort on your local network. Over the internet, use a VPN like Tailscale, ZeroTier or WireGuard and link by address.'),
+            Mut('Firewall: FluidLink uses TCP and UDP port $kPort on your local network. To use FluidLink when you’re out, open Linked devices › Connect away from home.'),
           ],
         );
       case 'linked':
@@ -191,48 +194,24 @@ class _SettingsPageState extends State<SettingsPage> {
                 title: 'Nothing linked yet',
                 actions: [Btn.p('Link a device', onTap: () => openLink(context))],
               ),
-            for (final c in devs)
+            if (devs.isNotEmpty) ...[
+              const DeviceList(),
+              const SizedBox(height: 12),
               _card([
-                Tile(
-                  icon: deviceIcon(c.peer.kind, c.peer.os),
-                  title: c.peer.name,
-                  sub: '${c.peer.os} · ${c.online ? 'online · ${c.link}' : 'offline'}${c.peer.lastSeen != null ? ' · seen ${agoText(c.peer.lastSeen!)}' : ''}',
-                  trailing: Dot(on: c.online),
-                ),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: [
-                    const SizedBox(width: 6),
-                    Btn(
-                      'Rename',
-                      small: true,
-                      onTap: () async {
-                        final n = await askText(context, 'Rename ${c.peer.name}', initial: c.peer.name);
-                        if (n != null) await engine.rename(c.peer, n);
-                      },
-                    ),
-                    Btn('Test connection', small: true, onTap: () => testConnection(context, c)),
-                    Btn(
-                      'Unlink',
-                      small: true,
-                      kind: BtnKind.danger,
-                      onTap: () async {
-                        if (await confirm(context, 'Unlink ${c.peer.name}?', 'It loses access right away, on both sides.', yes: 'Unlink', danger: true)) await engine.unlink(c.peer);
-                      },
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                Padding(padding: const EdgeInsets.fromLTRB(12, 4, 12, 4), child: Mut('What ${c.peer.name} can use on this device:')),
-                PermsCard(conn: c),
+                Tile(icon: Icons.add_rounded, title: 'Link a device', onTap: () => openLink(context)),
+                Tile(icon: Icons.travel_explore_rounded, title: 'Connect away from home', sub: awayText(), onTap: () => openAway(context)),
+                Tile(icon: Icons.help_rounded, title: 'Fix a problem', sub: 'What’s going wrong, and the button that helps', onTap: () => Navigator.of(context).push(fade<void>(const HelpPage()))),
               ]),
+            ],
             if (devs.length > 1)
               Btn(
                 'Unlink all',
                 kind: BtnKind.danger,
                 onTap: () async {
-                  if (!await confirm(context, 'Unlink every device?', 'They all lose access right away.', yes: 'Unlink all', danger: true)) return;
+                  if (!await confirm(context, 'Unlink every device?', 'They all lose access right away.', yes: 'Unlink all', danger: true) ||
+                      !context.mounted ||
+                      !await confirmMe(context, 'Unlink every device'))
+                    return;
                   for (final c in engine.linked) {
                     await engine.unlink(c.peer);
                   }
@@ -240,6 +219,8 @@ class _SettingsPageState extends State<SettingsPage> {
               ),
           ],
         );
+      case 'security':
+        return const SecurityCards();
       case 'sharing':
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,

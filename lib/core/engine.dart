@@ -9,7 +9,9 @@ import 'clip.dart';
 import 'client.dart';
 import 'discovery.dart';
 import 'host.dart';
+import 'lock.dart';
 import 'native.dart';
+import 'remote.dart';
 import 'server.dart';
 import 'store.dart';
 import 'util.dart';
@@ -22,6 +24,9 @@ class PairPrompt {
   final String name;
   final String kind;
   final String code;
+
+  /// What the new device may use here, chosen before saying yes.
+  Perms perms = Perms();
   final Completer<bool> answer = Completer();
   PairPrompt(this.pairId, this.name, this.kind, this.code);
 }
@@ -76,6 +81,43 @@ class RemoteNotif {
   DateTime get when => DateTime.fromMillisecondsSinceEpoch((data['time'] as num?)?.toInt() ?? 0);
 }
 
+/// One line of the connection test: true, false, or null for "doesn't apply".
+class TestRow {
+  final String name, text;
+  final bool? ok;
+  final bool route;
+  const TestRow(this.name, this.ok, this.text, {this.route = false});
+}
+
+/// One way that worked to reach a device.
+class _Route {
+  final PeerClient client;
+  final Map status;
+  final int ms;
+  final String? direct;
+  final Relay? relay;
+  _Route(this.client, this.status, this.ms, this.direct, this.relay);
+
+  /// Counts only once the other side has proved its pinned certificate and accepted our key.
+  static Future<_Route> open(PeerConn c, String host, int port, String? direct, Relay? relay) async {
+    final cl = PeerClient(host: host, port: port, expectFingerprint: c.peer.fingerprint, selfId: c.engine.me.id, secret: c.peer.secret);
+    final t0 = DateTime.now();
+    try {
+      final s = await cl.get('/v1/status', timeout: Duration(seconds: relay == null ? 5 : 15)) as Map;
+      return _Route(cl, s, DateTime.now().difference(t0).inMilliseconds, direct, relay);
+    } catch (_) {
+      cl.close();
+      relay?.close();
+      rethrow;
+    }
+  }
+
+  void close() {
+    client.close();
+    relay?.close();
+  }
+}
+
 /// One linked device as this one sees it: where it is, whether it answers, and what it shares.
 class PeerConn extends ChangeNotifier {
   final Engine engine;
@@ -83,9 +125,15 @@ class PeerConn extends ChangeNotifier {
   PeerClient? client;
   String? host;
   int port;
+  int _livePort = 0;
   bool online = false;
   bool connecting = false;
-  String link = ''; // Wi-Fi | VPN | USB cable | Internet
+  String link = ''; // Wi-Fi | VPN | USB cable | Internet | Away from home
+  Relay? _relay;
+  bool _dialing = false;
+
+  /// Connected through the tunnel rather than directly.
+  bool get remote => _relay != null;
   int? latencyMs;
   Map status = {};
   final List<RemoteNotif> notifs = [];
@@ -118,6 +166,8 @@ class PeerConn extends ChangeNotifier {
     _retry?.cancel();
     client?.close();
     client = null;
+    _relay?.close();
+    _relay = null;
     online = false;
   }
 
@@ -136,45 +186,169 @@ class PeerConn extends ChangeNotifier {
     return {if (near != null) near.address, ...peer.addresses.reversed}.toList();
   }
 
+  /// Every way to reach this device, best first: this network, a VPN, then the tunnel. They
+  /// start almost together, each kind 300 ms after the one before it, and the first that proves
+  /// the device's pinned certificate wins.
   Future<bool> _connect() async {
+    if (connecting) return online;
     connecting = true;
     notifyListeners();
     try {
       final near = engine.discovery.devices[peer.id];
       if (near != null) port = near.port;
-      final tries = _candidates().map((h) async {
-        final c = PeerClient(host: h, port: port, expectFingerprint: peer.fingerprint, selfId: engine.me.id, secret: peer.secret);
-        final t0 = DateTime.now();
-        try {
-          final s = await c.get('/v1/status', timeout: const Duration(seconds: 5)) as Map;
-          return (c, h, s, DateTime.now().difference(t0).inMilliseconds);
-        } catch (e) {
-          c.close();
-          rethrow;
-        }
-      }).toList();
+      final direct = _candidates();
+      if (engine.settings.noPublic) direct.removeWhere((h) => _linkOf(h) == 'Internet');
+      final tries = [
+        for (final h in direct)
+          _tryDirect(
+            h,
+            Duration(
+              milliseconds: switch (_linkOf(h)) {
+                'VPN' => 300,
+                'Internet' => 600,
+                _ => 0,
+              },
+            ),
+          ),
+        if (_canRemote) _tryRemote(const Duration(milliseconds: 600)),
+      ];
       if (tries.isEmpty) return false;
-      final (c, h, s, ms) = await _firstOk(tries);
-      client?.close();
-      client = c;
-      host = h;
-      status = s;
-      latencyMs = ms;
-      link = _linkOf(h);
-      online = true;
-      _fails = 0;
-      peer.lastSeen = DateTime.now();
-      if (!peer.addresses.contains(h)) {
-        peer.addresses.add(h);
-        if (peer.addresses.length > 4) peer.addresses.removeAt(0);
+      final won = _firstOk(tries);
+      // Losers that answer later are closed again.
+      won.then((w) {
+        for (final t in tries) {
+          t.then((r) {
+            if (!identical(r, w)) r.close();
+          }, onError: (_) {});
+        }
+      }, onError: (_) {});
+      final route = await won;
+      if (!_running) {
+        route.close();
+        return false;
       }
-      if (s['model'] != null) peer.model = '${s['model']}';
-      unawaited(engine.store.savePeers().catchError((_) {}));
-      unawaited(_loadNotifs());
-      engine.notifyListeners();
+      _use(route);
       return true;
     } catch (_) {
       return false;
+    } finally {
+      connecting = false;
+      notifyListeners();
+    }
+  }
+
+  bool get _canRemote => !engine.settings.noPublic && (peer.remote != null || engine.gate.reachable(peer.id));
+
+  Future<_Route> _tryDirect(String h, Duration after) async {
+    if (after > Duration.zero) await Future.delayed(after);
+    return _Route.open(this, h, port, h, null);
+  }
+
+  Future<_Route> _tryRemote(Duration after) async {
+    if (after > Duration.zero) await Future.delayed(after);
+    final relay = await _relayTo();
+    return _Route.open(this, '127.0.0.1', relay.port, null, relay);
+  }
+
+  Future<Relay> _relayTo() async {
+    final url = peer.remote == null ? null : remoteUrlOf(peer.remote!);
+    return url != null ? await Relay.out(url, peer.secret) : await engine.gate.back(peer.id);
+  }
+
+  /// Tries one way without using it: whether it worked, how long it took, or why not
+  /// ("wrong" device, "refused" by it, "none" for no answer).
+  Future<(bool, int, String)> _probe(String? host, Future<Relay> Function()? relay) async {
+    Relay? door;
+    PeerClient? cl;
+    try {
+      door = await relay?.call();
+      cl = PeerClient(host: host ?? '127.0.0.1', port: door?.port ?? port, expectFingerprint: peer.fingerprint, selfId: engine.me.id, secret: peer.secret);
+      final t0 = DateTime.now();
+      await cl.get('/v1/status', timeout: Duration(seconds: door == null ? 4 : 15));
+      return (true, DateTime.now().difference(t0).inMilliseconds, '');
+    } catch (e) {
+      if (e is PeerError && e.status == 401) return (false, 0, 'refused');
+      return (false, 0, cl?.seenFingerprint != null && cl!.seenFingerprint != peer.fingerprint ? 'wrong' : 'none');
+    } finally {
+      cl?.close();
+      door?.close();
+    }
+  }
+
+  void _use(_Route r) {
+    client?.close();
+    _relay?.close();
+    _relay = r.relay;
+    client = r.client;
+    host = r.client.host;
+    _livePort = r.client.port;
+    status = r.status;
+    latencyMs = r.ms;
+    link = r.relay != null ? 'Away from home' : _linkOf(r.direct!);
+    online = true;
+    _fails = 0;
+    peer.lastSeen = DateTime.now();
+    final h = r.direct;
+    if (h != null && !peer.addresses.contains(h)) {
+      peer.addresses.add(h);
+    }
+    if (status['model'] != null) peer.model = '${status['model']}';
+    if (status.containsKey('remote')) peer.remote = status['remote'] as String?;
+    // Its other addresses (a VPN, another network), told over the encrypted connection.
+    for (final a in List.from(status['addresses'] as List? ?? const []).whereType<String>().take(8)) {
+      if (InternetAddress.tryParse(a) != null && _linkOf(a) != 'Internet' && _linkOf(a) != 'USB cable' && !peer.addresses.contains(a)) peer.addresses.insert(0, a);
+    }
+    while (peer.addresses.length > 8) {
+      peer.addresses.removeAt(0);
+    }
+    unawaited(engine.store.savePeers().catchError((_) {}));
+    unawaited(_loadNotifs());
+    if (r.relay != null && peer.remote != null) unawaited(_answerDials());
+    engine.notifyListeners();
+  }
+
+  /// Ends the current connection; the loop looks for another way.
+  void drop() {
+    client?.close();
+    client = null;
+    _relay?.close();
+    _relay = null;
+    online = false;
+    notifyListeners();
+  }
+
+  /// While this device is out, the meeting-point computer can ask it for streams back.
+  Future<void> _answerDials() async {
+    if (_dialing) return;
+    _dialing = true;
+    try {
+      while (_running && online && remote) {
+        final url = remoteUrlOf(peer.remote ?? '');
+        if (url == null) return;
+        try {
+          final r = await client!.get('/v1/dial', timeout: const Duration(seconds: 40)) as Map;
+          for (final s in List<String>.from(r['streams'] ?? const [])) {
+            unawaited(answerDial(url, peer.secret, s, engine.server.remotePort).catchError((_) {}));
+          }
+        } catch (_) {
+          await Future.delayed(const Duration(seconds: 3)); // the main connection notices a real drop
+        }
+      }
+    } finally {
+      _dialing = false;
+    }
+  }
+
+  /// Back on the same network while connected through the tunnel: move to the direct route.
+  Future<void> _tryBetter() async {
+    final near = engine.discovery.devices[peer.id];
+    if (!online || !remote || near == null || connecting) return;
+    connecting = true;
+    try {
+      final r = await _Route.open(this, near.address, near.port, near.address, null);
+      port = near.port;
+      _use(r);
+    } catch (_) {
     } finally {
       connecting = false;
       notifyListeners();
@@ -250,7 +424,21 @@ class PeerConn extends ChangeNotifier {
     }
   }
 
+  /// Texts that arrived while FluidLink was locked here ("Hold new texts while locked").
+  final _held = <Map>[];
+
+  void _release() {
+    final h = _held.toList();
+    _held.clear();
+    h.forEach(_onEvent);
+  }
+
   void _onEvent(Map e) {
+    if ((e['type'] == 'sms' || (e['type'] == 'notif' && e['category'] == 'msg')) && engine.lock.holding) {
+      _held.add(e);
+      if (_held.length > 200) _held.removeAt(0);
+      return;
+    }
     switch (e['type']) {
       case 'notif':
         notifs.removeWhere((n) => n.key == '${e['key']}');
@@ -259,6 +447,9 @@ class PeerConn extends ChangeNotifier {
         engine.onRemoteNotif?.call(this, n);
       case 'notifGone':
         notifs.removeWhere((n) => n.key == '${e['key']}');
+      case 'remote':
+        peer.remote = e['remote'] as String?;
+        unawaited(engine.store.savePeers().catchError((_) {}));
       case 'battery':
         status = {
           ...status,
@@ -304,7 +495,7 @@ class PeerConn extends ChangeNotifier {
     return c.post(path, body, timeout: const Duration(seconds: 30));
   }
 
-  Uri url(String path, [Map<String, String>? q]) => Uri(scheme: 'https', host: host, port: port, path: path, queryParameters: q);
+  Uri url(String path, [Map<String, String>? q]) => Uri(scheme: 'https', host: host, port: online ? _livePort : port, path: path, queryParameters: q);
 
   /// Downloads a file from this device into [dest] (a full path). Returns the path written.
   Future<String> download(String path, Map<String, String> q, String dest, {void Function(int got, int total)? progress}) async {
@@ -348,8 +539,13 @@ class PeerConn extends ChangeNotifier {
 /// shares this device, and the connections to every linked device.
 class Engine extends ChangeNotifier {
   final store = Store();
+  late final lock = AppLock(store);
   late Discovery discovery;
   final server = Server();
+  late final gate = RemoteGate(secrets: () => {me.id: _selfSecret, for (final p in store.peers.values) p.id: p.secret}, tlsPort: () => server.remotePort);
+
+  /// Lets this computer test its own away-from-home address from the outside. New every start.
+  final _selfSecret = randomId(32);
   late final Host host;
   final Map<String, _PairSession> _pairs = {};
   final Map<String, PeerConn> conns = {};
@@ -368,8 +564,16 @@ class Engine extends ChangeNotifier {
   String kind = 'computer';
   int get port => server.port == 0 ? kPort : server.port;
 
+  /// The gate's port (tests use others, so two devices fit on one machine).
+  int gatePort = kRemotePort;
+
   Future<void> init({String? stateDir, int firstPort = kPort}) async {
     await store.load(override: stateDir);
+    await lock.init();
+    lock.addListener(() {
+      if (!lock.holding) releaseHeld();
+      notifyListeners();
+    });
     if (Platform.isAndroid) {
       final info = await Native.map('deviceInfo').catchError((_) => {});
       kind = info['tablet'] == true ? 'tablet' : 'phone';
@@ -384,6 +588,10 @@ class Engine extends ChangeNotifier {
     host.mount(server);
     await host.init();
     await server.start(me.certPem, me.keyPem, firstPort);
+    await syncGate();
+    host.remoteAddress = () => gate.on ? _sharedAddress : null;
+    host.addresses = addresses;
+    server.route('GET', '/v1/dial', (r) async => JsonRes({'streams': r.viaTunnel ? await gate.dials(r.id!) : const []}));
     discovery = Discovery(hello: _hello, selfId: me.id)..visible = settings.discoverable;
     discovery.addListener(_onNearby);
     await discovery.start();
@@ -453,6 +661,7 @@ class Engine extends ChangeNotifier {
     for (final d in discovery.devices.values) {
       final c = conns[d.id];
       if (c != null && !c.online) c.poke();
+      if (c != null && c.remote) unawaited(c._tryBetter());
     }
     notifyListeners();
   }
@@ -462,7 +671,9 @@ class Engine extends ChangeNotifier {
   String? _auth(Req r) {
     final id = r.id, key = r.key;
     final peer = id == null ? null : store.peers[id];
-    if (peer == null || key == null || !sameSecret(key, peer.secret)) return null;
+    if (peer == null || key == null || !sameSecret(key, peer.secret)) {
+      return r.viaTunnel && id == me.id && key != null && r.path == '/v1/status' && sameSecret(key, _selfSecret) ? me.id : null;
+    }
     peer.lastSeen = DateTime.now();
     return peer.id;
   }
@@ -478,10 +689,7 @@ class Engine extends ChangeNotifier {
       try {
         final info = await c.get('/v1/info') as Map;
         final theirFp = c.seenFingerprint!;
-        if (store.peers.containsKey(info['id'])) {
-          store.peers.remove(info['id']);
-          conns.remove(info['id'])?.stop();
-        }
+        // An existing link stays as it is until the new one is approved.
         a.name = '${info['name'] ?? a.name}';
         a.kind = '${info['kind'] ?? a.kind}';
         a.notifyListeners();
@@ -504,6 +712,8 @@ class Engine extends ChangeNotifier {
               port: (info['port'] as num?)?.toInt() ?? port,
               addresses: [host],
               lastSeen: DateTime.now(),
+              approvedBy: '${info['name']}',
+              linkedAt: DateTime.now(),
             );
             await _addPeer(peer);
             a.peer = peer;
@@ -545,11 +755,26 @@ class Engine extends ChangeNotifier {
     return invite!;
   }
 
+  Future<List<String>> vpnAddresses() async {
+    final out = <String>[];
+    try {
+      for (final ni in await NetworkInterface.list(type: InternetAddressType.IPv4)) {
+        final vpn = RegExp(r'^(tailscale|wg|zt|tun|utun|ts)|wireguard|zerotier|tailscale', caseSensitive: false).hasMatch(ni.name);
+        for (final a in ni.addresses) {
+          if (vpn || (a.rawAddress[0] == 100 && a.rawAddress[1] >= 64 && a.rawAddress[1] < 128)) out.add(a.address);
+        }
+      }
+    } catch (_) {}
+    return out;
+  }
+
   /// This device's addresses others can reach (private networks and VPNs first).
   Future<List<String>> addresses() async {
     final out = <String>[];
     try {
       for (final ni in await NetworkInterface.list(type: InternetAddressType.IPv4)) {
+        // Networks that exist only inside this computer (containers, virtual machines).
+        if (RegExp(r'^(docker|br-|veth|virbr|lxc|podman|cni|vmnet|vboxnet)|vEthernet|VirtualBox|VMware', caseSensitive: false).hasMatch(ni.name)) continue;
         for (final a in ni.addresses) {
           if (a.isLoopback || a.rawAddress[0] == 169) continue;
           out.add(a.address);
@@ -599,6 +824,7 @@ class Engine extends ChangeNotifier {
       final id = r.id!;
       store.peers.remove(id);
       conns.remove(id)?.stop();
+      gate.cut(id);
       await store.savePeers();
       notifyListeners();
       return const JsonRes({'ok': true});
@@ -636,6 +862,9 @@ class Engine extends ChangeNotifier {
             port: (r['port'] as num?)?.toInt() ?? kPort,
             addresses: [if (s.remote.isNotEmpty) s.remote],
             lastSeen: DateTime.now(),
+            perms: prompt.perms,
+            approvedBy: settings.deviceName,
+            linkedAt: DateTime.now(),
           ),
         );
       }
@@ -650,11 +879,13 @@ class Engine extends ChangeNotifier {
 
   Future<void> unlink(Peer peer) async {
     final c = conns.remove(peer.id);
+    // Cut it off here first; telling the other side can wait or fail.
+    store.peers.remove(peer.id);
+    gate.cut(peer.id);
     try {
-      await c?.post('/v1/unlink');
+      if (c != null && c.online) await c.client!.post('/v1/unlink', null, timeout: const Duration(seconds: 5));
     } catch (_) {}
     c?.stop();
-    store.peers.remove(peer.id);
     if (settings.selectedPeer == peer.id) settings.selectedPeer = null;
     await store.savePeers();
     await store.saveSettings();
@@ -672,33 +903,128 @@ class Engine extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Walks through each step of reaching a device, for "Test connection".
-  Stream<(String, bool, String)> test(PeerConn c) async* {
-    final hosts = c._candidates();
-    yield ('Known addresses', hosts.isNotEmpty, hosts.isEmpty ? 'None yet. Link it again or type its address.' : hosts.join(', '));
-    final near = discovery.devices[c.peer.id];
-    yield ('Seen nearby', near != null, near == null ? 'Not on this network right now (fine over a VPN)' : near.address);
-    for (final h in hosts) {
-      final cl = PeerClient(host: h, port: c.port, expectFingerprint: c.peer.fingerprint, selfId: me.id, secret: c.peer.secret);
-      final t0 = DateTime.now();
-      try {
-        await cl.get('/v1/info', timeout: const Duration(seconds: 5));
-        yield ('Secure connection to $h', true, 'Certificate matches · ${DateTime.now().difference(t0).inMilliseconds} ms');
-        try {
-          await cl.get('/v1/status', timeout: const Duration(seconds: 5));
-          yield ('Signed in as a linked device', true, 'OK');
-        } catch (e) {
-          yield ('Signed in as a linked device', false, '$e');
-        }
-        cl.close();
-        c.poke();
-        return;
-      } catch (e) {
-        final changed = cl.seenFingerprint != null && cl.seenFingerprint != c.peer.fingerprint;
-        yield ('Secure connection to $h', false, changed ? 'Its certificate changed. Unlink it and link it again.' : 'No answer');
+  /// Tries every way to reach [c] and reports each part. A way counts only after the other side
+  /// proved the certificate saved when you linked.
+  Stream<TestRow> test(PeerConn c) async* {
+    final direct = c._candidates();
+    var proved = false, approved = false, refused = false, wrong = false;
+    Future<TestRow> tryAll(String name, Iterable<String> hosts, String none) async {
+      if (hosts.isEmpty) return TestRow(name, null, none);
+      for (final h in hosts) {
+        final (ok, ms, err) = await c._probe(h, null);
+        proved |= ok || err == 'refused';
+        approved |= ok;
+        refused |= err == 'refused';
+        wrong |= err == 'wrong';
+        if (ok) return TestRow(name, true, 'Reached in $ms ms', route: true);
       }
-      cl.close();
+      return TestRow(name, null, wrong ? 'Another computer answered, so FluidLink stopped' : 'Not reachable that way right now');
     }
+
+    yield await tryAll('Home network', direct.where((h) => c._linkOf(h) == 'Wi-Fi' || c._linkOf(h) == 'USB cable'), 'Not at home right now');
+    yield await tryAll('VPN', direct.where((h) => c._linkOf(h) == 'VPN'), 'Not set up');
+    final knows = c.peer.remote != null || gate.reachable(c.peer.id);
+    if (settings.noPublic) {
+      yield const TestRow('Away-from-home address', null, 'Turned off in Security');
+    } else if (!knows) {
+      yield* Stream.fromFuture(tryAll('Public address', direct.where((h) => c._linkOf(h) == 'Internet'), 'Away-from-home address not set up'));
+    } else {
+      final (ok, ms, err) = await c._probe(null, c._relayTo);
+      proved |= ok || err == 'refused';
+      approved |= ok;
+      wrong |= err == 'wrong';
+      yield TestRow('Away-from-home address', ok, ok ? 'Reached in $ms ms' : 'No answer. The tunnel may be off, or its provider blocked it.', route: true);
+    }
+    yield TestRow(
+      'This is ${c.peer.name}',
+      wrong && !proved ? false : (proved ? true : null),
+      wrong && !proved ? 'Another computer answered at its address. Nothing was sent.' : (proved ? 'Its key matches the one saved when you linked' : 'Couldn’t check yet'),
+    );
+    yield TestRow('This device is approved', approved ? true : (refused ? false : null), approved ? 'Yes' : (refused ? 'No. It was removed there. Link it again.' : 'Couldn’t check yet'));
+    yield TestRow('Encryption', proved ? true : null, proved ? 'Locked between your two devices' : 'Couldn’t check yet');
+    if (approved && !c.online) c.poke();
+    for (var i = 0; approved && !c.online && i < 30; i++) {
+      await Future.delayed(const Duration(milliseconds: 100));
+    }
+    yield TestRow('Sync', c.online ? true : (approved ? false : null), c.online ? 'Up to date' : (approved ? 'Connecting is taking longer than it should' : 'Waits until they’re connected'));
+  }
+
+  // ---------------------------------------------------------------- lock
+
+  /// Hands over the texts that waited for an unlock.
+  void releaseHeld() {
+    for (final c in conns.values) {
+      c._release();
+    }
+  }
+
+  /// "Forgot your PIN?": every link goes, then the PIN.
+  Future<void> forgetPin() => lock.forget(() async {
+    for (final p in store.peers.values.toList()) {
+      await unlink(p);
+    }
+  });
+
+  // ---------------------------------------------------------------- away from home
+
+  static Uri? _url(String s) => remoteUrlOf(s);
+
+  /// Opens the door for the tunnel, so the address can be checked before it's saved.
+  Future<String?> openGate() async {
+    await gate.start(port: gatePort);
+    return gate.error;
+  }
+
+  /// Tries [address] the way a device that is out would: through the tunnel, back to this
+  /// computer, checking its own certificate at the end. Returns null, or what's wrong.
+  Future<String?> checkAddress(String address) async {
+    final u = _url(address);
+    if (u == null) return 'A web address starts with https://';
+    final err = await openGate();
+    if (err != null) return err;
+    Relay? relay;
+    PeerClient? c;
+    try {
+      final probe = await probeAddress(u, _selfSecret);
+      if (probe != null) return probe;
+      relay = await Relay.out(u, _selfSecret);
+      c = PeerClient(host: '127.0.0.1', port: relay.port, expectFingerprint: me.fingerprint, selfId: me.id, secret: _selfSecret);
+      await c.get('/v1/status', timeout: const Duration(seconds: 20));
+      return null;
+    } catch (_) {
+      return c?.seenFingerprint != null && c!.seenFingerprint != me.fingerprint
+          ? 'That address opens a different computer.'
+          : 'Something answered at that address, but it didn’t reach FluidLink on this computer.';
+    } finally {
+      c?.close();
+      relay?.close();
+    }
+  }
+
+  String? get _sharedAddress => settings.remoteAddress.isEmpty || settings.noPublic ? null : settings.remoteAddress;
+
+  /// The tunnel's door is open only while an address is set up and allowed.
+  Future<void> syncGate() => _sharedAddress == null ? gate.stop() : gate.start(port: gatePort);
+
+  /// "Never use a public address": drops a connection that uses one right away.
+  void setNoPublic(bool on) {
+    settings.noPublic = on;
+    unawaited(syncGate());
+    host.events.add('remote', {'remote': on ? null : _sharedAddress});
+    for (final c in conns.values) {
+      if (on && c.online && (c.remote || c.link == 'Internet')) c.drop();
+      c.poke();
+    }
+  }
+
+  /// Saves how this device connects away from home and tells the linked devices.
+  Future<void> setRemote(String method, String address) async {
+    settings.remoteMethod = method;
+    settings.remoteAddress = address.isEmpty ? '' : _url(address).toString();
+    await syncGate();
+    await store.saveSettings();
+    host.events.add('remote', {'remote': host.remoteAddress?.call()});
+    notifyListeners();
   }
 
   // ---------------------------------------------------------------- clipboard
@@ -808,6 +1134,7 @@ class Engine extends ChangeNotifier {
       c.stop();
     }
     unawaited(server.stop());
+    unawaited(gate.stop());
     super.dispose();
   }
 

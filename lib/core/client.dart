@@ -24,7 +24,7 @@ class PeerClient {
   late final HttpClient _http;
 
   PeerClient({required this.host, required this.port, this.expectFingerprint, required this.selfId, this.secret}) {
-    _http = HttpClient(context: SecurityContext(withTrustedRoots: false))
+    _http = HttpClient(context: SecurityContext(withTrustedRoots: false)..minimumTlsProtocolVersion = TlsProtocolVersion.tls1_3)
       ..connectionTimeout = const Duration(seconds: 6)
       ..idleTimeout = const Duration(seconds: 20)
       ..badCertificateCallback = (cert, h, p) {

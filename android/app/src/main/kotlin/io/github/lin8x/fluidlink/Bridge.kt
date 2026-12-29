@@ -124,6 +124,36 @@ class Bridge(private val app: Application, private val engine: FlutterEngine) : 
         }
     }
 
+    /** Whether a fingerprint or face good enough for Android's "strong" class is set up. */
+    private fun biometrics(): Boolean {
+        if (Build.VERSION.SDK_INT < 30) return false
+        val m = app.getSystemService(android.hardware.biometrics.BiometricManager::class.java) ?: return false
+        return m.canAuthenticate(android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_STRONG) == android.hardware.biometrics.BiometricManager.BIOMETRIC_SUCCESS
+    }
+
+    /** Android's own fingerprint or face sheet. Answers true only when it matched. */
+    private fun biometricPrompt(why: String, result: MethodChannel.Result) {
+        val a = activity
+        if (a == null || !biometrics() || Build.VERSION.SDK_INT < 30) return result.success(false)
+        var answered = false
+        fun answer(ok: Boolean) {
+            if (!answered) {
+                answered = true
+                result.success(ok)
+            }
+        }
+        android.hardware.biometrics.BiometricPrompt.Builder(a)
+            .setTitle("Confirm it’s you")
+            .setSubtitle(why)
+            .setAllowedAuthenticators(android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_STRONG)
+            .setNegativeButton("Cancel", a.mainExecutor) { _, _ -> answer(false) }
+            .build()
+            .authenticate(android.os.CancellationSignal(), a.mainExecutor, object : android.hardware.biometrics.BiometricPrompt.AuthenticationCallback() {
+                override fun onAuthenticationSucceeded(r: android.hardware.biometrics.BiometricPrompt.AuthenticationResult?) = answer(true)
+                override fun onAuthenticationError(code: Int, msg: CharSequence?) = answer(false)
+            })
+    }
+
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         try {
             when (call.method) {
@@ -131,6 +161,8 @@ class Bridge(private val app: Application, private val engine: FlutterEngine) : 
                 "storageRoot" -> result.success(Environment.getExternalStorageDirectory().absolutePath)
                 "freeSpace" -> result.success(StatFs(call.argument<String>("path") ?: Environment.getExternalStorageDirectory().path).availableBytes)
                 "battery" -> result.success(battery())
+                "biometrics" -> result.success(biometrics())
+                "biometricPrompt" -> biometricPrompt(call.argument<String>("why") ?: "", result)
                 "permissions" -> result.success(permissions())
                 "askPermission" -> askPermission(call.argument<String>("which") ?: "", result)
                 "photos" -> bg(result) { photos(call.argument<Int>("offset") ?: 0, call.argument<Int>("limit") ?: 200) }

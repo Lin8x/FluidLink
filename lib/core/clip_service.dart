@@ -66,7 +66,7 @@ class ClipService {
       var text = isDesktop ? await DesktopClip.readText() : null;
       text ??= (await Clipboard.getData(Clipboard.kTextPlain))?.text;
       if (text != null && text.isNotEmpty) {
-        if (text == _lastText) return;
+        if (text == _lastText || text == _private) return;
         _lastText = text;
         engine.localClip(ClipItem(text: text), secret: await _secret());
         return;
@@ -81,6 +81,21 @@ class ClipService {
       _lastPicture = item.hash;
       engine.localClip(item, secret: await _secret());
     } catch (_) {}
+  }
+
+  String? _private;
+
+  /// Copies something that must stay on this device (a linking code): clipboard sharing never
+  /// sends it, and it's cleared after a minute.
+  Future<void> copyPrivate(String text) async {
+    _private = _lastText = text;
+    await Clipboard.setData(ClipboardData(text: text));
+    Timer(const Duration(minutes: 1), () async {
+      if ((await Clipboard.getData(Clipboard.kTextPlain))?.text == text) {
+        _lastText = '';
+        await Clipboard.setData(const ClipboardData(text: ''));
+      }
+    });
   }
 
   Future<bool> _secret() async {
@@ -137,6 +152,10 @@ class ClipService {
       final f = File(e['path'] as String);
       if (f.existsSync()) item = ClipItem(png: await f.readAsBytes());
     }
+    if (item?.text != null && item!.text == _private) {
+      toast('Not sent: that copy stays on this device');
+      return;
+    }
     if (item == null) {
       toast('The clipboard is empty');
       return;
@@ -149,6 +168,7 @@ class ClipService {
   Future<ClipItem?> current() async {
     var text = isDesktop ? await DesktopClip.readText() : null;
     text ??= (await Clipboard.getData(Clipboard.kTextPlain))?.text;
+    if (text != null && text == _private) return null;
     if (text != null && text.isNotEmpty) return ClipItem(text: text);
     if (isDesktop) {
       final png = await DesktopClip.readPicture();

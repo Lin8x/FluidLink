@@ -27,6 +27,12 @@ class Host {
   /// A linked device sent its clipboard: returns whether it was applied (see Engine.remoteClip).
   bool Function(Peer from, ClipItem item, {required bool auto})? onRemoteClip;
 
+  /// This device's address away from home, when it is a meeting point.
+  String? Function()? remoteAddress;
+
+  /// Its addresses on this network and any VPN, so linked devices can find it there later.
+  Future<List<String>> Function()? addresses;
+
   Host(this.store, this.peerOf);
 
   Perms _perms(Req r) => store.peers[peerOf(r)]?.perms ?? Perms(photos: false, files: false, notifications: false, messages: false, clipboard: false, tools: false);
@@ -262,7 +268,16 @@ class Host {
 
   Future<Map> status() async {
     final bat = Platform.isAndroid ? await Native.map('battery') : await _desktopBattery();
-    return {'name': store.settings.deviceName, 'caps': caps, 'battery': bat, 'free': await freeSpace(root), 'events': events.last, if (Platform.isAndroid) ...await Native.map('deviceInfo')};
+    return {
+      'name': store.settings.deviceName,
+      'caps': caps,
+      'battery': bat,
+      'free': await freeSpace(root),
+      'events': events.last,
+      'remote': remoteAddress?.call(),
+      'addresses': await addresses?.call() ?? const [],
+      if (Platform.isAndroid) ...await Native.map('deviceInfo'),
+    };
   }
 
   Future<Map> _desktopBattery() async {

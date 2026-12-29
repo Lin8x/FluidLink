@@ -7,7 +7,10 @@ import 'package:crypto/crypto.dart';
 /// One request the HTTPS server received, after its headers are read.
 class Req {
   final HttpRequest raw;
-  Req(this.raw);
+
+  /// Came through the tunnel rather than from this network.
+  final bool viaTunnel;
+  Req(this.raw, {this.viaTunnel = false});
   String get method => raw.method;
   String get path => raw.uri.path;
   Map<String, String> get q => raw.uri.queryParameters;
@@ -68,7 +71,12 @@ typedef Handler = Future<Res> Function(Req r);
 /// other side pins it. Files stream straight from and to disk, so big transfers never sit in memory.
 class Server {
   HttpServer? _http;
+  HttpServer? _remote;
   int port = 0;
+
+  /// The listener for traffic that came through a tunnel (this computer only). It never has the
+  /// open linking routes: whether a request is remote depends on the listener, never on headers.
+  int remotePort = 0;
   String? error;
   final Map<String, Handler> _open = {};
   final Map<String, Handler> _authed = {};
@@ -81,6 +89,7 @@ class Server {
 
   Future<void> start(String certPem, String keyPem, int first) async {
     final ctx = SecurityContext(withTrustedRoots: false)
+      ..minimumTlsProtocolVersion = TlsProtocolVersion.tls1_3
       ..useCertificateChainBytes(utf8.encode(certPem))
       ..usePrivateKeyBytes(utf8.encode(keyPem));
     for (var p = first; p < first + 8; p++) {
@@ -97,14 +106,22 @@ class Server {
     error = null;
     s.idleTimeout = const Duration(minutes: 2);
     s.listen((rq) => _handle(rq).catchError((Object e) => _send(rq, JsonRes({'error': '$e'}, 500))));
+    final r = _remote = await HttpServer.bindSecure(InternetAddress.loopbackIPv4, 0, ctx);
+    remotePort = r.port;
+    r.idleTimeout = const Duration(minutes: 2);
+    r.listen((rq) => _handle(rq, remote: true).catchError((Object e) => _send(rq, const JsonRes({}, 500))));
   }
 
-  Future<void> _handle(HttpRequest rq) async {
-    final r = Req(rq);
+  Future<void> _handle(HttpRequest rq, {bool remote = false}) async {
+    final r = Req(rq, viaTunnel: remote);
+    if (remote && auth?.call(r) == null) {
+      await rq.drain<void>();
+      return await _send(rq, const JsonRes({}, 401));
+    }
     final k = '${rq.method} ${rq.uri.path}';
     try {
       final open = _open[k];
-      if (open != null) return await _send(rq, await open(r));
+      if (open != null && !remote) return await _send(rq, await open(r));
       final h = _authed[k];
       if (h == null) {
         await rq.drain<void>();
@@ -153,7 +170,10 @@ class Server {
     await out.close();
   }
 
-  Future<void> stop() async => _http?.close(force: true);
+  Future<void> stop() async {
+    await _http?.close(force: true);
+    await _remote?.close(force: true);
+  }
 }
 
 /// Compares two secrets without leaking how much of them matched.

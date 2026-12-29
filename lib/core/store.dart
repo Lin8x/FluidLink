@@ -92,6 +92,9 @@ class Peer {
   Perms perms; // what this peer may use here
   String? model; // Android model, used to find it over adb
   String? adbSerial; // last adb serial that matched it
+  String? remote; // where it can be reached from anywhere (https://…), when it is a meeting point
+  String? approvedBy; // the device this link was approved on
+  DateTime? linkedAt;
   String clipMode; // how this device shares its clipboard with this one (ClipMode name)
 
   Peer({
@@ -108,6 +111,9 @@ class Peer {
     this.model,
     this.adbSerial,
     this.clipMode = 'off',
+    this.remote,
+    this.approvedBy,
+    this.linkedAt,
   }) : addresses = addresses ?? [],
        perms = perms ?? Perms();
 
@@ -127,6 +133,9 @@ class Peer {
     'model': model,
     'adb': adbSerial,
     'clip': clipMode,
+    'remote': remote,
+    'approvedBy': approvedBy,
+    'linkedAt': linkedAt?.toIso8601String(),
   };
   static Peer fromJson(Map j) => Peer(
     id: j['id'],
@@ -142,6 +151,9 @@ class Peer {
     model: j['model'],
     adbSerial: j['adb'],
     clipMode: j['clip'] ?? 'off',
+    remote: j['remote'],
+    approvedBy: j['approvedBy'],
+    linkedAt: j['linkedAt'] == null ? null : DateTime.tryParse(j['linkedAt']),
   );
 }
 
@@ -203,6 +215,13 @@ class Settings {
 
   String? selectedPeer;
 
+  // Connections and security
+  String remoteMethod = ''; // '' (not set up) | home | vpn | cf | cfhand | self | other | proxy
+  String remoteAddress = ''; // this computer's address away from home, https://…
+  bool noPublic = false; // "Never use a public address"
+  int lockAfter = 5; // minutes away before FluidLink asks for the PIN again
+  bool holdTexts = true; // "Hold new texts while locked"
+
   /// Linux AppImage: keep FluidLink in the app menu (with its icon).
   bool appMenu = true;
 
@@ -232,6 +251,11 @@ class Settings {
     'pinned': pinnedApps,
     'recent': recentApps,
     'selected': selectedPeer,
+    'remoteMethod': remoteMethod,
+    'remoteAddress': remoteAddress,
+    'noPublic': noPublic,
+    'lockAfter': lockAfter,
+    'holdTexts': holdTexts,
     'appMenu': appMenu,
     'firewallOpened': firewallOpened,
   };
@@ -260,6 +284,11 @@ class Settings {
     s.pinnedApps = List<String>.from(j['pinned'] ?? const []);
     s.recentApps = List<String>.from(j['recent'] ?? const []);
     s.selectedPeer = j['selected'];
+    s.remoteMethod = j['remoteMethod'] ?? '';
+    s.remoteAddress = j['remoteAddress'] ?? '';
+    s.noPublic = j['noPublic'] ?? false;
+    s.lockAfter = j['lockAfter'] ?? 5;
+    s.holdTexts = j['holdTexts'] ?? true;
     s.appMenu = j['appMenu'] ?? true;
     s.firewallOpened = j['firewallOpened'] ?? false;
     return s;
@@ -321,6 +350,19 @@ class Store {
       } catch (_) {}
     }
     await tmp.rename(f.path);
+  }
+
+  /// The saved map, null when there's no such file, and an empty map when it can't be read.
+  Future<Map?> readPrivate(String name) async {
+    if (!await File(p.join(dir.path, name)).exists()) return null;
+    final v = await _read(name);
+    return v is Map ? v : {};
+  }
+
+  Future<void> writePrivate(String name, Map data) => _writePrivate(File(p.join(dir.path, name)), jsonEncode(data));
+  Future<void> deletePrivate(String name) async {
+    final f = File(p.join(dir.path, name));
+    if (await f.exists()) await f.delete();
   }
 
   Future<void> saveSettings() => _writePrivate(File(p.join(dir.path, 'settings.json')), jsonEncode(settings.toJson()));

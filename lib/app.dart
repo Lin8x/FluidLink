@@ -1,15 +1,15 @@
 import 'dart:async';
 
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'core/clip_service.dart';
 import 'core/engine.dart';
 import 'core/updates.dart';
 import 'ui/layout.dart';
+import 'ui/link.dart';
+import 'ui/security.dart';
 import 'ui/shell.dart';
 import 'ui/theme.dart';
-import 'ui/widgets.dart';
 
 final engine = Engine();
 final updates = Updater(engine);
@@ -52,6 +52,8 @@ class _FluidAppState extends State<FluidApp> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState s) {
     final front = s == AppLifecycleState.resumed;
     clips.setFront(front);
+    // Losing focus to another window isn't leaving: only a hidden or minimised app is.
+    if (front || s == AppLifecycleState.hidden || s == AppLifecycleState.paused) engine.lock.setFront(front);
     if (front) {
       engine.discovery.search();
       for (final c in engine.conns.values) {
@@ -73,32 +75,8 @@ class _FluidAppState extends State<FluidApp> with WidgetsBindingObserver {
   }
 
   Future<void> _showPair(BuildContext ctx, PairPrompt pp) async {
-    final yes = await showSheet<bool>(ctx, dismissible: false, (c) {
-      final pal = c.pal;
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          SheetTitle('Link ${pp.name}?'),
-          const Mut('Check that it shows the same code.', size: 15),
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 14),
-            child: Text(
-              pp.code,
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 46, fontWeight: FontWeight.w600, letterSpacing: 2, color: pal.ink, fontFeatures: const [FontFeature.tabularFigures()]),
-            ),
-          ),
-          Mut('You choose what it can use (photos, files, notifications, texts, clipboard) in FluidLink on this ${engine.kind == 'computer' ? 'computer' : engine.kind}.', size: 14),
-          const SizedBox(height: 16),
-          Btn.p('Link', big: true, onTap: () => Navigator.of(c).pop(true)),
-          const SizedBox(height: 8),
-          Btn.t('Not this one', onTap: () => Navigator.of(c).pop(false)),
-        ],
-      );
-    });
-    if (!pp.answer.isCompleted) pp.answer.complete(yes == true);
-    if (yes == true && ctx.mounted) snack(ctx, 'Linked with ${pp.name}', icon: Icons.link_rounded);
+    await Navigator.of(ctx).push(fade<void>(ApprovePage(pp)));
+    if (!pp.answer.isCompleted) pp.answer.complete(false);
   }
 
   @override
@@ -124,7 +102,21 @@ class _FluidAppState extends State<FluidApp> with WidgetsBindingObserver {
           pal: pal,
           child: MediaQuery(
             data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(pal.textScale)),
-            child: AdaptiveLayout(child: child!),
+            child: AdaptiveLayout(
+              child: ListenableBuilder(
+                listenable: engine.lock,
+                builder: (context, _) => Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    ExcludeFocus(
+                      excluding: engine.lock.locked,
+                      child: ExcludeSemantics(excluding: engine.lock.locked, child: child!),
+                    ),
+                    if (engine.lock.locked) HeroControllerScope.none(child: Navigator(onGenerateRoute: (_) => fade<void>(const LockScreen()))),
+                  ],
+                ),
+              ),
+            ),
           ),
         ),
         home: const Shell(),

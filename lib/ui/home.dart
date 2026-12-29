@@ -7,9 +7,12 @@ import '../core/engine.dart';
 import '../core/host.dart';
 import '../core/native.dart';
 import '../core/util.dart';
+import 'away.dart';
+import 'devices.dart';
 import 'layout.dart';
 import 'link.dart';
 import 'shell.dart';
+import 'security.dart';
 import 'theme.dart';
 import 'tools.dart';
 import 'widgets.dart';
@@ -46,6 +49,7 @@ class _HomePageState extends State<HomePage> {
                   trailing: Btn.t('Link a device', icon: Icons.add_rounded, small: true, onTap: () => openLink(context)),
                 ),
                 _deviceList(context, devs),
+                const _Next(),
                 if (c.peer.phoneLike) ...[Sec('What you can do with ${c.peer.name}'), _Features(conn: c)],
               ],
             ),
@@ -128,6 +132,37 @@ class _HomePageState extends State<HomePage> {
       ],
     );
   }
+}
+
+/// What's worth doing next: a PIN, or a way to connect when out.
+class _Next extends StatelessWidget {
+  const _Next();
+  @override
+  Widget build(BuildContext context) => Watch(
+    also: engine.lock,
+    builder: (context) => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (!engine.lock.isSet)
+          Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: Note(
+              icon: Icons.lock_rounded,
+              text: 'Choose a PIN to keep your texts and photos private if someone else picks this ${engine.kind} up.',
+              action: Btn('Choose a PIN', small: true, onTap: () => choosePin(context)),
+            ),
+          ),
+        if (!awayReady)
+          Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: Box(
+              padding: const EdgeInsets.all(4),
+              child: Tile(icon: Icons.travel_explore_rounded, title: 'Connect away from home', sub: awayText(), trailing: const Icon(Icons.chevron_right_rounded), onTap: () => openAway(context)),
+            ),
+          ),
+      ],
+    ),
+  );
 }
 
 class _Welcome extends StatelessWidget {
@@ -259,7 +294,7 @@ class _Hero extends StatelessWidget {
         if (c.can('tools')) Btn('Ring', icon: Icons.ring_volume_rounded, small: true, onTap: () => ringDevice(context, c)),
       ] else ...[
         Btn.p('Reconnect', icon: Icons.refresh_rounded, small: true, onTap: c.poke),
-        Btn('Test connection', icon: Icons.network_check_rounded, small: true, onTap: () => testConnection(context, c)),
+        Btn('Test connection', icon: Icons.network_check_rounded, small: true, onTap: () => openTest(context, c)),
       ],
     ];
     final art = Container(
@@ -391,7 +426,7 @@ void deviceMenu(BuildContext context, PeerConn c) {
           title: 'Test connection',
           onTap: () {
             Navigator.of(s).pop();
-            testConnection(context, c);
+            openTest(context, c);
           },
         ),
         Tile(
@@ -400,7 +435,7 @@ void deviceMenu(BuildContext context, PeerConn c) {
           sub: 'It stops having access right away',
           onTap: () async {
             Navigator.of(s).pop();
-            if (await confirm(context, 'Unlink ${c.peer.name}?', 'It can’t reach this device anymore until you link it again.', yes: 'Unlink', danger: true)) await engine.unlink(c.peer);
+            await cutOff(context, c.peer);
           },
         ),
       ],

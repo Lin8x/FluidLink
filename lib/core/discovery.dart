@@ -161,11 +161,17 @@ class Discovery extends ChangeNotifier {
 
   void goodbye() => _send({'fl': 1, 't': 'bye', 'id': selfId}, [kGroup, InternetAddress('255.255.255.255')]);
 
-  @override
-  void dispose() {
+  /// Stops looking and announcing.
+  void stop() {
     _timer?.cancel();
     _searchEnd?.cancel();
     _sock?.close();
+    _sock = null;
+  }
+
+  @override
+  void dispose() {
+    stop();
     super.dispose();
   }
 }

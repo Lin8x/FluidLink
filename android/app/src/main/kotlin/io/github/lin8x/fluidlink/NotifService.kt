@@ -59,6 +59,7 @@ class NotifService : NotificationListenerService() {
             "text" to (e.getCharSequence(Notification.EXTRA_BIG_TEXT) ?: e.getCharSequence(Notification.EXTRA_TEXT))?.toString().orEmpty(),
             "time" to sbn.postTime,
             "reply" to reply,
+            "category" to n.category,
         )
     }
 

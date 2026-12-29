@@ -34,42 +34,6 @@ Future<void> ringDevice(BuildContext context, PeerConn c) async {
   }
 }
 
-Future<void> testConnection(BuildContext context, PeerConn c) => showSheet(context, (s) {
-  final steps = <(String, bool, String)>[];
-  return StatefulBuilder(
-    builder: (s, set) {
-      return StreamBuilder<(String, bool, String)>(
-        stream: engine.test(c),
-        builder: (s, snap) {
-          if (snap.hasData && (steps.isEmpty || steps.last != snap.data)) steps.add(snap.data!);
-          final pal = s.pal;
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              SheetTitle('Test connection to ${c.peer.name}'),
-              for (final st in steps)
-                Tile(
-                  lead: Icon(st.$2 ? Icons.check_circle_rounded : Icons.cancel_rounded, color: st.$2 ? pal.ok : pal.err),
-                  title: st.$1,
-                  sub: st.$3,
-                  subLines: 3,
-                ),
-              if (snap.connectionState != ConnectionState.done)
-                const Padding(
-                  padding: EdgeInsets.all(12),
-                  child: Center(child: CircularProgressIndicator()),
-                ),
-              const SizedBox(height: 8),
-              Btn('Close', onTap: () => Navigator.of(s).pop()),
-            ],
-          );
-        },
-      );
-    },
-  );
-});
-
 class ToolsPage extends StatefulWidget {
   const ToolsPage({super.key});
   @override

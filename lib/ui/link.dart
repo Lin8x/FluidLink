@@ -9,26 +9,31 @@ import '../app.dart';
 import '../core/discovery.dart';
 import '../core/engine.dart';
 import '../core/firewall.dart';
+import '../core/store.dart';
 import '../core/util.dart';
 import 'firewall_card.dart';
+import 'save.dart';
+import 'security.dart';
+import 'steps.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
-/// "Link a device": find nearby, show or scan a QR code, or type it in.
+/// "Link a device": one step at a time. Phones start by scanning, computers by showing a code.
 Future<void> openLink(BuildContext context) async {
   engine.discovery.search();
-  await showSheet(context, (c) => const LinkSheet(), maxWidth: 560);
+  await Navigator.of(context).push(fade<void>(const LinkPage()));
 }
 
-class LinkSheet extends StatefulWidget {
-  const LinkSheet({super.key});
+class LinkPage extends StatefulWidget {
+  const LinkPage({super.key});
   @override
-  State<LinkSheet> createState() => _LinkSheetState();
+  State<LinkPage> createState() => _LinkPageState();
 }
 
-class _LinkSheetState extends State<LinkSheet> {
-  String mode = 'nearby'; // nearby | qr | scan | type
+class _LinkPageState extends State<LinkPage> {
+  String mode = isPhone ? 'scan' : 'show'; // scan | show | type
   PairAttempt? attempt;
+  final _typed = GlobalKey<_TypeInState>();
 
   void _pair({required String host, required int port, String? fp, String? code, String name = 'the other device', String kind = 'computer'}) {
     setState(() => attempt = engine.pair(host: host, port: port, fingerprint: fp, code: code, name: name, kind: kind));
@@ -45,44 +50,170 @@ class _LinkSheetState extends State<LinkSheet> {
     return true;
   }
 
+  void _mode(String m) => setState(() => mode = m);
+
   @override
   Widget build(BuildContext context) {
     final a = attempt;
-    if (a != null)
+    if (a != null) {
       return ListenableBuilder(
         listenable: a,
         builder: (c, _) => _AttemptView(a, onBack: () => setState(() => attempt = null)),
       );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      mainAxisSize: MainAxisSize.min,
+    }
+    final (title, text) = switch (mode) {
+      'scan' => ('Scan the code on the other device', 'On it, open FluidLink, choose Link a device, then show the code.'),
+      'type' => ('Type what the other device shows', 'On it, choose Link a device, then Show the code.'),
+      _ => ('Scan this with the other device', 'On it, open FluidLink and choose Link a device.'),
+    };
+    return StepPage(
+      bar: 'Link a device',
+      step: 1,
+      of: 3,
+      title: title,
+      text: text,
+      main: mode == 'type' ? Btn.p('Continue', big: true, onTap: () => _typed.currentState?._go()) : null,
       children: [
-        const SheetTitle('Link a device'),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
+        switch (mode) {
+          'scan' => _Scan(onLink: _fromLink),
+          'type' => _TypeIn(key: _typed, onPair: _pair, onLink: _fromLink),
+          _ => const _ShowQr(),
+        },
+        const SizedBox(height: 16),
+        _Nearby(
+          onMode: _mode,
+          onPick: (d) => _pair(host: d.address, port: d.port, fp: d.fingerprint, name: d.name, kind: d.kind),
+        ),
+        const SizedBox(height: 8),
+        More(
           children: [
-            Pill('Find nearby', icon: Icons.wifi_find_rounded, on: mode == 'nearby', onTap: () => setState(() => mode = 'nearby')),
-            Pill('Show QR code', icon: Icons.qr_code_2_rounded, on: mode == 'qr', onTap: () => setState(() => mode = 'qr')),
-            Pill('Scan QR code', icon: Icons.qr_code_scanner_rounded, on: mode == 'scan', onTap: () => setState(() => mode = 'scan')),
-            Pill('Type it in', icon: Icons.keyboard_rounded, on: mode == 'type', onTap: () => setState(() => mode = 'type')),
+            if (mode != 'scan') Tile(icon: Icons.qr_code_scanner_rounded, title: 'Scan a code', sub: isPhone ? 'With this phone’s camera' : 'Or paste its link', onTap: () => _mode('scan')),
+            if (mode != 'show') Tile(icon: Icons.qr_code_2_rounded, title: 'Show a code', sub: 'The other device scans it', onTap: () => _mode('show')),
+            if (mode != 'type') Tile(icon: Icons.keyboard_rounded, title: 'Type an address and code', sub: 'When there’s no camera', onTap: () => _mode('type')),
           ],
         ),
-        const SizedBox(height: 14),
-        switch (mode) {
-          'qr' => const _ShowQr(),
-          'scan' => _Scan(onLink: _fromLink),
-          'type' => _TypeIn(onPair: _pair, onLink: _fromLink),
-          _ => _Nearby(
-            onMode: (m) => setState(() => mode = m),
-            onPick: (d) => _pair(host: d.address, port: d.port, fp: d.fingerprint, name: d.name, kind: d.kind),
-          ),
-        },
-        const SizedBox(height: 12),
-        const Mut('Open FluidLink on the other device too. Both screens show the same 6-digit code; check it, then approve on the other device. Nothing goes through a server.', size: 13),
       ],
     );
   }
+}
+
+/// The 6-digit code both screens show.
+class PairCode extends StatelessWidget {
+  final String code;
+  const PairCode(this.code, {super.key});
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 18),
+    child: Semantics(
+      label: code.split('').join(' '),
+      excludeSemantics: true,
+      child: Text(
+        code,
+        textAlign: TextAlign.center,
+        style: TextStyle(fontSize: 48, fontWeight: FontWeight.w600, letterSpacing: 2, color: context.pal.ink, fontFeatures: const [FontFeature.tabularFigures()]),
+      ),
+    ),
+  );
+}
+
+/// On the device that is asked: compare the code, choose what to share, approve.
+class ApprovePage extends StatefulWidget {
+  final PairPrompt prompt;
+  const ApprovePage(this.prompt, {super.key});
+  @override
+  State<ApprovePage> createState() => _ApprovePageState();
+}
+
+class _ApprovePageState extends State<ApprovePage> {
+  bool matched = false, everything = true, done = false;
+  PairPrompt get pp => widget.prompt;
+
+  @override
+  void initState() {
+    super.initState();
+    // The other side gave up, or time ran out.
+    pp.answer.future.then((yes) {
+      if (mounted && !yes && !done) Navigator.of(context).maybePop();
+    });
+  }
+
+  void _no() {
+    done = true;
+    if (!pp.answer.isCompleted) pp.answer.complete(false);
+    Navigator.of(context).pop();
+  }
+
+  Future<void> _yes() async {
+    if (!await confirmMe(context, 'Approve ${pp.name}') || !mounted) return;
+    if (pp.answer.isCompleted) {
+      snack(context, 'That request ran out. Start again on ${pp.name}.');
+      Navigator.of(context).pop();
+      return;
+    }
+    if (!everything) pp.perms = Perms(notifications: false, messages: false, clipboard: false, tools: false);
+    done = true;
+    pp.answer.complete(true);
+    unawaited(Navigator.of(context).pushReplacement(fade<void>(LinkedPage(name: pp.name))));
+  }
+
+  @override
+  Widget build(BuildContext context) => matched
+      ? StepPage(
+          bar: 'Link a device',
+          step: 3,
+          of: 3,
+          title: 'What can you share with ${pp.name}?',
+          text: 'You can change this later in Linked devices.',
+          onBack: () => setState(() => matched = false),
+          main: Btn.p('Approve and connect', big: true, onTap: _yes),
+          children: [
+            Pick(
+              icon: Icons.done_all_rounded,
+              title: 'Everything',
+              sub: engine.kind == 'computer' ? 'Photos, files, clipboard and links' : 'Photos, files, texts, notifications and clipboard',
+              tag: 'Recommended',
+              on: everything,
+              onTap: () => setState(() => everything = true),
+            ),
+            Pick(
+              icon: Icons.tune_rounded,
+              title: 'Photos and files only',
+              sub: engine.kind == 'computer' ? 'No clipboard or links' : 'No texts, notifications or clipboard',
+              on: !everything,
+              onTap: () => setState(() => everything = false),
+            ),
+          ],
+        )
+      : StepPage(
+          bar: 'Link a device',
+          step: 2,
+          of: 3,
+          title: 'Do both screens show this code?',
+          text: 'Look at ${pp.name}. The same code means nobody is in between.',
+          onBack: _no,
+          main: Btn.p('Yes, they match', big: true, onTap: () => setState(() => matched = true)),
+          alt: Btn.t('No, stop', onTap: _no),
+          children: [PairCode(pp.code)],
+        );
+}
+
+/// "Connected", then the PIN when there isn't one yet.
+class LinkedPage extends StatelessWidget {
+  final String name;
+  const LinkedPage({super.key, required this.name});
+  @override
+  Widget build(BuildContext context) => Watch(
+    also: engine.lock,
+    builder: (context) {
+      final pin = engine.lock.isSet;
+      return DonePage(
+        title: 'Connected',
+        text: 'This ${engine.kind} and $name are linked. They connect by themselves from now on.',
+        main: pin ? Btn.p('Done', big: true, onTap: () => Navigator.of(context).popUntil((r) => r.isFirst)) : Btn.p('Next: choose a PIN', big: true, onTap: () => choosePin(context)),
+        alt: pin ? null : Btn.t('Later', onTap: () => Navigator.of(context).popUntil((r) => r.isFirst)),
+      );
+    },
+  );
 }
 
 class _Nearby extends StatelessWidget {
@@ -140,13 +271,13 @@ class _ShowQr extends StatefulWidget {
 }
 
 class _ShowQrState extends State<_ShowQr> {
+  bool shown = false;
   String? link;
   List<String> addrs = [];
   Timer? _tick;
 
-  @override
-  void initState() {
-    super.initState();
+  void _show() {
+    shown = true;
     _load();
     _tick = Timer.periodic(const Duration(seconds: 20), (_) {
       if (!(engine.invite?.valid ?? false)) _load();
@@ -172,6 +303,15 @@ class _ShowQrState extends State<_ShowQr> {
 
   @override
   Widget build(BuildContext context) {
+    if (!shown) {
+      return Column(
+        children: [
+          Btn.p('Show the code', big: true, icon: Icons.qr_code_2_rounded, onTap: () => setState(_show)),
+          const SizedBox(height: 8),
+          const Mut('It’s hidden so nobody nearby can use it.', align: TextAlign.center),
+        ],
+      );
+    }
     final pal = context.pal;
     final inv = engine.invite;
     if (link == null)
@@ -181,41 +321,34 @@ class _ShowQrState extends State<_ShowQr> {
     if (engine.server.port == 0) return Note(icon: Icons.error_outline_rounded, tint: pal.err, text: 'Connections are turned off: FluidLink couldn’t open port $kPort. ${engine.server.error ?? ''}');
     if (addrs.isEmpty) return Note(icon: Icons.wifi_off_rounded, tint: pal.warn, text: 'No network address to show. Connect to Wi-Fi or a VPN first.');
     final left = inv == null ? 0 : inv.until.difference(DateTime.now()).inMinutes + 1;
-    Widget copyRow(String label, String value) => Tile(
-      title: label,
-      sub: value,
-      trailing: IconBtn(
-        Icons.content_copy_rounded,
-        tip: 'Copy $label',
-        onTap: () {
-          Clipboard.setData(ClipboardData(text: value));
-          snack(context, '$label copied');
-        },
-      ),
-    );
+    final text = 'FluidLink code\n\nAddress: ${addrs.first}:${engine.port}\nCode: ${inv?.code ?? ''}\nLink: $link\n\nWorks once, until ${timeText(inv?.until ?? DateTime.now())}.\n';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Center(
-          child: Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18)),
-            child: SizedBox.square(dimension: 220, child: QrView(link!)),
+          child: Semantics(
+            label: 'Linking code to scan',
+            image: true,
+            child: Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18)),
+              child: SizedBox.square(dimension: 220, child: QrView(link!)),
+            ),
           ),
         ),
+        const SizedBox(height: 12),
+        SaveRow(what: 'linking code', text: text, copy: link!, picture: () => qrPicture(link!)),
         const SizedBox(height: 10),
-        Mut('Scan this with FluidLink on the other device. Works once, for $left more min.', align: TextAlign.center),
+        Mut('Works once, for the next $left min. You still approve the device yourself.', align: TextAlign.center),
         const SizedBox(height: 8),
-        Box(
-          padding: const EdgeInsets.all(4),
-          child: Column(
-            children: [
-              copyRow('Address', '${addrs.first}:${engine.port}'),
-              if (addrs.length > 1) copyRow('Other addresses', addrs.skip(1).map((a) => '$a:${engine.port}').join(', ')),
-              copyRow('Pairing code', inv?.code ?? ''),
-              copyRow('Fingerprint', groupFp(engine.me.fingerprint)),
-            ],
-          ),
+        More(
+          label: 'Address and code',
+          children: [
+            CopyBox('Address', '${addrs.first}:${engine.port}'),
+            if (addrs.length > 1) CopyBox('Other addresses', addrs.skip(1).map((a) => '$a:${engine.port}').join(', ')),
+            CopyBox('Code', inv?.code ?? ''),
+            CopyBox('This device’s key', groupFp(engine.me.fingerprint)),
+          ],
         ),
       ],
     );
@@ -289,9 +422,9 @@ class _ScanState extends State<_Scan> {
             ),
           )
         else
-          const Mut('This computer has no camera to scan with. On the other device, open Link a device › Show QR code and scan it from there, or paste its link here.', size: 14),
+          const Mut('A computer can’t scan here. Copy the link on the other device and paste it below.', size: 14),
         const SizedBox(height: 12),
-        Field(label: 'Or paste a FluidLink link', controller: paste, hint: 'fluidlink://pair?…', mono: true),
+        SecretField(label: camera ? 'Or paste its link' : 'Its link', controller: paste, hint: 'fluidlink://pair?…', hidden: false),
         const SizedBox(height: 10),
         Align(
           alignment: Alignment.centerRight,
@@ -310,7 +443,7 @@ class _ScanState extends State<_Scan> {
 class _TypeIn extends StatefulWidget {
   final void Function({required String host, required int port, String? fp, String? code, String name, String kind}) onPair;
   final bool Function(String) onLink;
-  const _TypeIn({required this.onPair, required this.onLink});
+  const _TypeIn({super.key, required this.onPair, required this.onLink});
   @override
   State<_TypeIn> createState() => _TypeInState();
 }
@@ -339,13 +472,10 @@ class _TypeInState extends State<_TypeIn> {
     children: [
       Field(label: 'Address', controller: addr, hint: '192.168.1.20 or name:port', keyboard: TextInputType.url, autofocus: true, onSubmitted: (_) => _go()),
       const SizedBox(height: 10),
-      Field(label: 'Pairing code (if it shows one)', controller: code, hint: '1234-5678', keyboard: TextInputType.number),
+      Field(label: 'Code', controller: code, hint: '4821-7730', keyboard: TextInputType.number),
       const SizedBox(height: 10),
-      Field(label: 'Fingerprint (optional, any spacing)', controller: fp, hint: 'AB12 CD34 …', mono: true),
-      const SizedBox(height: 12),
-      Align(
-        alignment: Alignment.centerRight,
-        child: Btn.p('Link', icon: Icons.link_rounded, onTap: _go),
+      More(
+        children: [Field(label: 'The other device’s key (optional)', controller: fp, hint: 'AB12 CD34 …', mono: true)],
       ),
     ],
   );
@@ -357,53 +487,45 @@ class _AttemptView extends StatelessWidget {
   const _AttemptView(this.a, {required this.onBack});
   @override
   Widget build(BuildContext context) {
-    final pal = context.pal;
-    final big = TextStyle(fontSize: 46, fontWeight: FontWeight.w600, letterSpacing: 2, color: pal.ink, fontFeatures: const [FontFeature.tabularFigures()]);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        SheetTitle(switch (a.status) {
-          'approved' => 'Linked with ${a.name}',
-          'declined' => '${a.name} said no',
-          'failed' => 'Couldn’t link',
-          _ => 'Check the code',
-        }),
-        if (a.status == 'connecting')
-          const Padding(
-            padding: EdgeInsets.all(24),
-            child: Center(child: CircularProgressIndicator()),
-          ),
-        if (a.status == 'waiting' && a.code != null) ...[
-          Mut('Make sure ${a.name} shows the same code, then approve it there.', size: 15),
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 16),
-            child: Text(a.code!, textAlign: TextAlign.center, style: big),
-          ),
-          const Center(child: SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5))),
-          const SizedBox(height: 10),
-          Btn.t(
-            'Cancel',
-            onTap: () {
-              a.set('failed', 'Canceled');
-              onBack();
-            },
-          ),
-        ],
-        if (a.status == 'approved') ...[
-          Mut('${a.name} is linked. Choose what it can use in FluidLink on the phone.', size: 15),
-          const SizedBox(height: 16),
-          Btn.p(
-            'Done',
-            big: true,
-            onTap: () {
-              if (a.peer != null) engine.select(a.peer!.id);
-              Navigator.of(context).pop();
-            },
-          ),
-        ],
-        if (a.status == 'declined' || a.status == 'failed') ...[Mut(a.error ?? 'Nothing was linked.', size: 15), const SizedBox(height: 16), Btn('Try again', onTap: onBack)],
-      ],
+    void cancel() {
+      a.set('failed', 'Canceled');
+      onBack();
+    }
+
+    if (a.status == 'approved') {
+      if (a.peer != null) afterBuild(() => engine.select(a.peer!.id));
+      return LinkedPage(name: a.name);
+    }
+    if (a.status == 'waiting' && a.code != null) {
+      return StepPage(
+        bar: 'Link a device',
+        step: 2,
+        of: 3,
+        title: 'Do both screens show this code?',
+        text: 'Look at ${a.name}. The same code means nobody is in between.',
+        onBack: cancel,
+        alt: Btn.t('Cancel', onTap: cancel),
+        children: [PairCode(a.code!), Working('Approve it on ${a.name}')],
+      );
+    }
+    if (a.status == 'declined' || a.status == 'failed') {
+      return StepPage(
+        bar: 'Link a device',
+        title: a.status == 'declined' ? '${a.name} said no' : 'Couldn’t link',
+        text: a.error ?? 'Nothing was linked.',
+        onBack: onBack,
+        main: Btn.p('Try again', big: true, onTap: onBack),
+        children: const [FirewallCard()],
+      );
+    }
+    return StepPage(
+      bar: 'Link a device',
+      step: 1,
+      of: 3,
+      title: 'Connecting to ${a.name}',
+      onBack: cancel,
+      alt: Btn.t('Cancel', onTap: cancel),
+      children: const [Working('Looking for it…')],
     );
   }
 }
@@ -474,7 +596,7 @@ class _NothingFoundState extends State<_NothingFound> {
             runSpacing: 8,
             children: [
               Btn('Type the address instead', icon: Icons.keyboard_rounded, small: true, onTap: () => widget.onMode('type')),
-              Btn('Show QR code', icon: Icons.qr_code_2_rounded, small: true, onTap: () => widget.onMode('qr')),
+              Btn('Show a code', icon: Icons.qr_code_2_rounded, small: true, onTap: () => widget.onMode('show')),
             ],
           ),
         ],

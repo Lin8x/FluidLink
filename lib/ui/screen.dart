@@ -119,7 +119,7 @@ class _SetupState extends State<_Setup> {
   @override
   void initState() {
     super.initState();
-    if (widget.conn.host != null) addr.text = '${widget.conn.host}:';
+    if (widget.conn.host != null && !widget.conn.remote) addr.text = '${widget.conn.host}:';
   }
 
   @override
