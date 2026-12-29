@@ -15,6 +15,7 @@ parts are Kotlin in `android/app/src/main/kotlin/`.
 | `lib/core/discovery.dart`, `client.dart` | UDP discovery on port 47830; the pinned-certificate HTTPS client and the pairing code. |
 | `lib/core/updates.dart`, `pgp.dart` | In-app updates and the check of `SHA256SUMS.asc` against the release key (Ed25519). |
 | `lib/core/screen_host.dart` | The phone's side of screen sharing without developer options. |
+| `lib/core/pc_screen.dart` | The computer's side of being seen and used from a phone; `pc_input.dart` is what goes over the wire, `screen_lib.dart` the bridge to `native/screen/`. |
 | `lib/mirror/` | Screen sharing: `phone_share.dart` (without adb), `adb.dart`, `scrcpy.dart` (scrcpy server protocol: H.264 video, touch/keys/clipboard control), `mirror_view.dart` (libmpv through media_kit, input mapping), `window_app.dart` (a screen or app in its own window), `manager.dart` (finding the phone over adb, shortcuts). |
 | `lib/ui/` | The screens, built from `mockups/app/`. `layout.dart` holds every breakpoint. |
 
@@ -41,6 +42,26 @@ an accessibility service, carries out. Only the device the screen is shared with
 the phone's app both go over a socket in its private folder. After a broken connection the computer has
 30 seconds to come back without a new prompt. `lib/mirror/phone_share.dart` is the computer's side;
 `scripts/test-share.sh` tries all of it on an emulator.
+
+### A computer's screen on the phone
+
+The other way round. `GET /v1/pc/video` (`lib/core/pc_screen.dart`) asks the person at the computer,
+then streams VP9 made by `native/screen/` (C++, through dart:ffi): X11 with XShm and XTest, Wayland
+through the desktop's RemoteDesktop portal and PipeWire (a separate library, loaded only there),
+Windows with desktop duplication and SendInput. VP9 because every Android phone decodes it and libvpx
+can be shipped. The phone (`lib/mirror/pc_view.dart`) hands frames to Android's decoder
+(`ScreenPlayer.kt`), confirms each one, and sends mouse and keys in one long `POST /v1/pc/input`. The
+computer never has more than 5 unconfirmed frames under way and lowers the bitrate when they are slow.
+
+Each device decides about its own screen, for each linked device: see, control and (computers) ask
+first (`Perms.screen`, `control`, `askFirst`; switches in `lib/ui/screen_switches.dart`). The device
+whose screen it is checks them, at the start and on every input. While a phone is connected they can
+only be tightened. It ends when the computer locks, and a bar with Stop stays on top (`pill.cc`,
+`pill.cpp`; a notification on Wayland). `scripts/test-use-pc.sh` tries the computer's half,
+`scripts/test-use-pc-phone.sh` the phone's.
+
+Building needs `libvpx-dev libpipewire-0.3-dev libxtst-dev libxfixes-dev libxrandr-dev` on Linux and
+`scripts/windows-vpx.ps1` on Windows; without them the app builds without this.
 
 ### Apps in their own windows
 

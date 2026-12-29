@@ -46,7 +46,7 @@ Version: $v
 Section: utils
 Priority: optional
 Architecture: amd64
-Depends: libgtk-3-0 | libgtk-3-0t64, libglib2.0-0 | libglib2.0-0t64, libmpv2 | libmpv1
+Depends: libgtk-3-0 | libgtk-3-0t64, libglib2.0-0 | libglib2.0-0t64, libmpv2 | libmpv1, libxtst6
 Recommends: adb
 Installed-Size: $size
 Maintainer: Lin8x <lin8x.github@gmail.com>
