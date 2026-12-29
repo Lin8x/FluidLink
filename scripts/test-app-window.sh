@@ -6,7 +6,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 serial=$(adb devices | awk 'NR>1 && $1 ~ /^emulator-/ && $2=="device" {print $1; exit}')
 [[ -n $serial ]] || { echo "No emulator"; exit 1; }
-export FL_E2E_SERIAL=$serial SHOTS=$PWD/out/shots APP=com.google.android.deskclock
+export FLUIDLINK_PLAYER_LOG=$PWD/out/shots/player.log FL_E2E_SERIAL=$serial SHOTS=$PWD/out/shots APP=com.google.android.deskclock
 mkdir -p "$SHOTS"
 a() { adb -s "$serial" shell "$@"; }
 user=$(a pm create-user Maya | grep -oE '[0-9]+' | tail -1)
