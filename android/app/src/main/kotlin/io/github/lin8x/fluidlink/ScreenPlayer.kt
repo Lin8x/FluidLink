@@ -1,6 +1,8 @@
 package io.github.lin8x.fluidlink
 
 import android.media.MediaCodec
+import android.media.MediaCodecInfo
+import android.media.MediaCodecList
 import android.media.MediaFormat
 import android.os.Build
 import android.os.Handler
@@ -32,6 +34,7 @@ class ScreenPlayer(private val engine: FlutterEngine) : MethodChannel.MethodCall
     private val free = ArrayDeque<Int>()
     private var needFull = true
     private var clock = 0L
+    private var failed = 0
 
     fun attach() = channel.setMethodCallHandler(this)
 
@@ -81,13 +84,18 @@ class ScreenPlayer(private val engine: FlutterEngine) : MethodChannel.MethodCall
         val h = height
         work.post {
             drop()
+            var c: MediaCodec? = null
             try {
-                val format = MediaFormat.createVideoFormat("video/x-vnd.on2.vp9", w, h).apply {
+                val all = decoders()
+                c = MediaCodec.createByCodecName(all[failed % all.size])
+                val low = Build.VERSION.SDK_INT >= 30 &&
+                    c.codecInfo.getCapabilitiesForType(VP9).isFeatureSupported(MediaCodecInfo.CodecCapabilities.FEATURE_LowLatency)
+                val format = MediaFormat.createVideoFormat(VP9, w, h).apply {
                     setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, maxOf(1 shl 20, w * h * 3 / 2))
                     setInteger(MediaFormat.KEY_PRIORITY, 0)
-                    if (Build.VERSION.SDK_INT >= 30) setInteger(MediaFormat.KEY_LOW_LATENCY, 1)
+                    // Some decoders refuse to start with this instead of ignoring it.
+                    if (low) setInteger(MediaFormat.KEY_LOW_LATENCY, 1)
                 }
-                val c = MediaCodec.createDecoderByType("video/x-vnd.on2.vp9")
                 codec = c
                 c.setCallback(object : MediaCodec.Callback() {
                     override fun onInputBufferAvailable(mc: MediaCodec, i: Int) {
@@ -114,13 +122,22 @@ class ScreenPlayer(private val engine: FlutterEngine) : MethodChannel.MethodCall
                 main.post { channel.invokeMethod("reset", null) }
             } catch (e: Exception) {
                 android.util.Log.w("FluidLink", "screen player: $e")
-                drop()
+                if (codec == null) c?.release()
+                again()
             }
         }
     }
 
+    /** The one Android would pick first, then the others, in case that one doesn't work. */
+    private fun decoders(): List<String> {
+        val all = MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos
+            .filter { i -> !i.isEncoder && i.supportedTypes.any { it.equals(VP9, true) } }.map { it.name }
+        return all.ifEmpty { throw IllegalStateException("no VP9 decoder") }
+    }
+
     private fun again() {
         drop()
+        failed++
         main.postDelayed({ if (out != null) start() }, 300)
     }
 
@@ -159,5 +176,9 @@ class ScreenPlayer(private val engine: FlutterEngine) : MethodChannel.MethodCall
         try {
             c?.release()
         } catch (_: Exception) {}
+    }
+
+    private companion object {
+        const val VP9 = "video/x-vnd.on2.vp9"
     }
 }
