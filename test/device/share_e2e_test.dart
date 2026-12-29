@@ -46,6 +46,23 @@ Future<void> shot(String name) async {
   await File(p.join(shots, '$name.png')).writeAsBytes(r.stdout as List<int>);
 }
 
+/// The middle of the screen, without the clock and the other things that change by themselves.
+/// Unlike [tree], this leaves accessibility services alone.
+Future<Uint8List> pixels() async {
+  final r = await Process.run('adb', ['-s', serial!, 'exec-out', 'screencap'], stdoutEncoding: null);
+  final b = Uint8List.fromList(r.stdout as List<int>);
+  return Uint8List.sublistView(b, b.length * 15 ~/ 100, b.length * 85 ~/ 100);
+}
+
+bool differ(Uint8List a, Uint8List b) {
+  if (a.length != b.length) return true;
+  var n = 0;
+  for (var i = 0; i < a.length; i += 41) {
+    if (a[i] != b[i]) n++;
+  }
+  return n > a.length / 41 * .02;
+}
+
 Future<String> tree() async {
   await sh('uiautomator dump /sdcard/ui.xml');
   return sh('cat /sdcard/ui.xml');
@@ -216,17 +233,23 @@ void main() {
     await waitFor(() async => (await tree()).contains('Network'), 'the settings');
     Future<void> drag(double from, double to) async {
       final x = s!;
-      // Reading the screen switches control off and on again; the news of that takes a moment.
-      await Future.delayed(const Duration(seconds: 2));
-      await waitFor(() => x.control, 'control after reading the screen');
-      await Future.delayed(const Duration(seconds: 1));
-      x.touch(0, x.videoW * .5, x.videoH * from);
-      for (var i = 1; i <= 15; i++) {
-        await Future.delayed(const Duration(milliseconds: 16));
-        x.touch(2, x.videoW * .5, x.videoH * (from + (to - from) * i / 15));
+      for (var attempt = 1; ; attempt++) {
+        // Reading the screen switches control off and on again; the news of that takes a moment.
+        await Future.delayed(const Duration(seconds: 2));
+        await waitFor(() => x.control, 'control after reading the screen');
+        await Future.delayed(const Duration(seconds: 1));
+        final was = await pixels();
+        x.touch(0, x.videoW * .5, x.videoH * from);
+        for (var i = 1; i <= 15; i++) {
+          await Future.delayed(const Duration(milliseconds: 16));
+          x.touch(2, x.videoW * .5, x.videoH * (from + (to - from) * i / 15));
+        }
+        x.touch(1, x.videoW * .5, x.videoH * to);
+        await Future.delayed(const Duration(seconds: 3));
+        // Right after that switching, a slow emulator can still lose a drag. Nobody else does it.
+        if (attempt == 3 || differ(was, await pixels())) return;
+        printOnFailure('drag $attempt was lost');
       }
-      x.touch(1, x.videoW * .5, x.videoH * to);
-      await Future.delayed(const Duration(seconds: 3));
     }
 
     final before = video.length;
