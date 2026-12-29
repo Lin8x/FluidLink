@@ -1,6 +1,10 @@
 # Changelog
 
 Everything that changed in FluidLink, newest first.
+## 0.2.1 (2026-12-29)
+
+### Fixed
+- One taskbar icon when another tool also made a menu entry
 ## 0.2.0 (2026-12-29)
 
 ### Documentation
