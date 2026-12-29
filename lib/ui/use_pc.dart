@@ -194,6 +194,12 @@ class _PcLiveState extends State<PcLive> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     v.addListener(_on);
+    // An older message would cover the buttons.
+    afterBuild(
+      () => messengerKey.currentState
+        ?..clearSnackBars()
+        ..removeCurrentSnackBar(),
+    );
   }
 
   @override

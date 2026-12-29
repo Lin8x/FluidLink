@@ -6,6 +6,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.Looper
+import android.view.WindowManager
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
@@ -50,6 +51,7 @@ class ScreenPlayer(private val engine: FlutterEngine) : MethodChannel.MethodCall
                     })
                 }
                 o.setSize(width, height)
+                Bridge.activity?.window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                 start()
                 result.success(o.id())
             }
@@ -60,6 +62,7 @@ class ScreenPlayer(private val engine: FlutterEngine) : MethodChannel.MethodCall
                 result.success(null)
             }
             "close" -> {
+                Bridge.activity?.window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                 val o = out
                 out = null
                 work.post {

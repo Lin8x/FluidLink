@@ -116,6 +116,147 @@ void main() {
     });
   }
 
+  // Before the tests that choose a PIN: these switches ask for it then.
+  for (final (shape, size) in [('phone', const Size(390, 844)), ('desktop', const Size(1280, 800)), ('short', const Size(700, 320))]) {
+    testWidgets('using a computer from here on a $shape window', (t) async {
+      final c = PeerConn(engine, engine.store.peers['p1']!)..online = true;
+      engine.conns['p1'] = c;
+      addTearDown(() {
+        engine.conns.remove('p1');
+        pcUse.says.clear();
+        pcUse.ended.clear();
+      });
+      await open(t, size);
+      navKey.currentState!.push(
+        fade<void>(
+          Scaffold(
+            body: SingleChildScrollView(child: Column(children: [UsePc(c), ScreenSwitches(c)])),
+          ),
+        ),
+      );
+      Future<void> look(String name, String text) async {
+        await settle(t);
+        expect(t.takeException(), isNull, reason: name);
+        expect(find.textContaining(text), findsWidgets, reason: name);
+        await save(t, 'use-$shape-$name');
+      }
+
+      pcUse.ended.clear();
+      await look('old', 'Update FluidLink there first');
+      c.status = {
+        'caps': ['pcScreen'],
+      };
+      pcUse.onEvent(c, {'see': true, 'control': true, 'ask': true});
+      await look('start', 'Someone at the PC allows it');
+      pcUse.onEvent(c, {'see': false, 'control': true, 'ask': true});
+      await look('off', 'doesn’t show its screen');
+      pcUse.onEvent(c, {'see': true, 'control': true, 'ask': false});
+      await look('always', 'It opens right away');
+      pcUse.ended['p1'] = ('The computer is locked', 423);
+      pcUse.onEvent(c, {'see': true, 'control': true, 'ask': false});
+      await look('locked', 'is locked');
+
+      // The computer's own switches.
+      final perms = c.peer.perms;
+      await t.ensureVisible(find.text('Ask here first'));
+      await settle(t);
+      await t.runAsync(() async {
+        await t.tap(find.text('Ask here first'));
+        await Future.delayed(const Duration(milliseconds: 100)); // saved to disk
+      });
+      await settle(t);
+      expect(perms.askFirst, isFalse);
+      engine.host.pc.peer = 'p1';
+      await t.runAsync(() async {
+        await t.tap(find.text('Ask here first'));
+        await Future.delayed(const Duration(milliseconds: 100)); // saved to disk
+      });
+      await settle(t);
+      expect(perms.askFirst, isTrue, reason: 'asking again takes access away, which always works');
+      await t.runAsync(() async {
+        await t.tap(find.text('Ask here first'));
+        await Future.delayed(const Duration(milliseconds: 100)); // saved to disk
+      });
+      await look('frozen', 'you can only take access away');
+      expect(perms.askFirst, isTrue);
+      engine.host.pc.peer = null;
+      navKey.currentState!.popUntil((r) => r.isFirst);
+      await settle(t);
+
+      // The question.
+      final a = PcAsk('p1');
+      engine.host.pc.ask = a;
+      final ctx = navKey.currentContext!;
+      unawaited(showSheet<void>(ctx, (_) => PcAskSheet(a), dismissible: false));
+      await look('ask', 'wants to use this PC');
+      await t.ensureVisible(find.textContaining('Always allow Maya'));
+      await settle(t);
+      await t.tap(find.textContaining('Always allow Maya'));
+      await settle(t);
+      expect(a.answer.isCompleted, isTrue);
+      expect(await a.answer.future, PcAnswer.always);
+      engine.host.pc.ask = null;
+      navKey.currentState!.popUntil((r) => r.isFirst);
+      await settle(t);
+
+      // The computer's screen.
+      final v = _View()..w = 1600;
+      v.h = 1000;
+      v.screens = 2;
+      v.status = 'live';
+      v.control = true;
+      v.frames = 1;
+      navKey.currentState!.push(fade<void>(PcLive(view: v, name: 'Studio PC')));
+      await look('live', 'Screen 1');
+      if (shape == 'phone') {
+        final pad = t.getCenter(find.byType(Trackpad));
+        await t.tapAt(pad);
+        await t.pump(const Duration(milliseconds: 100));
+        expect(v.sent.whereType<PcButton>().map((b) => (b.button, b.down)), [(PcButton.left, true), (PcButton.left, false)]);
+        v.sent.clear();
+        await t.dragFrom(pad, const Offset(60, 0));
+        await t.pump();
+        expect(v.sent.whereType<PcMove>().last.x, greaterThan(33000));
+        expect(v.sent.whereType<PcButton>(), isEmpty);
+        v.sent.clear();
+        await t.tap(find.text('Right'));
+        await t.pump();
+        expect(v.sent.whereType<PcButton>().map((b) => b.button), [PcButton.right, PcButton.right]);
+        v.sent.clear();
+        // A tap on the picture clicks right there: a quarter from the left, a quarter down.
+        final r = t.getRect(find.bySemanticsLabel('The computer’s screen'));
+        await t.tapAt(Offset(r.left + r.width / 4, r.top + r.height / 4));
+        await t.pump(const Duration(milliseconds: 100));
+        final m = v.sent.whereType<PcMove>().last;
+        expect((m.x / 65535 * 4 - 1).abs(), lessThan(.05));
+        expect((m.y / 65535 * 4 - 1).abs(), lessThan(.05));
+        v.sent.clear();
+        await t.tap(find.text('Keys'));
+        await settle(t);
+        final field = find.byType(TextField);
+        String now() => t.widget<TextField>(field).controller!.text;
+        await t.enterText(field, '${now()}hi');
+        await t.enterText(field, now().substring(0, now().length - 1));
+        await t.tap(find.text('Ctrl'));
+        await t.pump();
+        await t.enterText(field, '${now()}c');
+        await t.testTextInput.receiveAction(TextInputAction.send);
+        await t.pump();
+        expect(v.sent.whereType<PcText>().map((x) => x.text), ['hi']);
+        expect(v.sent.whereType<PcKey>().where((k) => k.down).map((k) => k.sym), [PcKeys.backspace, PcKeys.ctrl, 0x63, PcKeys.enter]);
+        await look('keys', 'Esc');
+        await t.tap(find.text('Zoom'));
+        await look('zoom', 'Zoom');
+      }
+      v.onPc({'control': false});
+      if (shape != 'short') await look('look-only', 'Control is turned off');
+      v.onPc({'live': false, 'why': 'Stopped on the computer'});
+      await settle(t);
+      expect(find.byType(PcLive), findsNothing);
+      await t.pump(const Duration(seconds: 6));
+    });
+  }
+
   testWidgets('approving: compare, choose what to share, approve', (t) async {
     await open(t, const Size(390, 844));
     final pp = PairPrompt('x', 'Maya’s phone', 'phone', '482 913');
@@ -366,137 +507,6 @@ void main() {
     engine.store.peers['p1'] = old; // for the tests after this one
     await t.pump(const Duration(seconds: 6));
   });
-
-  for (final (shape, size) in [('phone', const Size(390, 844)), ('desktop', const Size(1280, 800)), ('short', const Size(700, 320))]) {
-    testWidgets('using a computer from here on a $shape window', (t) async {
-      final c = PeerConn(engine, engine.store.peers['p1']!)..online = true;
-      engine.conns['p1'] = c;
-      addTearDown(() {
-        engine.conns.remove('p1');
-        pcUse.says.clear();
-        pcUse.ended.clear();
-      });
-      await open(t, size);
-      navKey.currentState!.push(
-        fade<void>(
-          Scaffold(
-            body: SingleChildScrollView(child: Column(children: [UsePc(c), ScreenSwitches(c)])),
-          ),
-        ),
-      );
-      Future<void> look(String name, String text) async {
-        await settle(t);
-        expect(t.takeException(), isNull, reason: name);
-        expect(find.textContaining(text), findsWidgets, reason: name);
-        await save(t, 'use-$shape-$name');
-      }
-
-      pcUse.ended.clear();
-      await look('old', 'Update FluidLink there first');
-      c.status = {
-        'caps': ['pcScreen'],
-      };
-      pcUse.onEvent(c, {'see': true, 'control': true, 'ask': true});
-      await look('start', 'Someone at the PC allows it');
-      pcUse.onEvent(c, {'see': false, 'control': true, 'ask': true});
-      await look('off', 'doesn’t show its screen');
-      pcUse.onEvent(c, {'see': true, 'control': true, 'ask': false});
-      await look('always', 'It opens right away');
-      pcUse.ended['p1'] = ('The computer is locked', 423);
-      pcUse.onEvent(c, {'see': true, 'control': true, 'ask': false});
-      await look('locked', 'is locked');
-
-      // The computer's own switches.
-      final perms = c.peer.perms;
-      await t.ensureVisible(find.text('Ask here first'));
-      await settle(t);
-      await t.tap(find.text('Ask here first'));
-      await settle(t);
-      expect(perms.askFirst, isFalse);
-      engine.host.pc.peer = 'p1';
-      await t.tap(find.text('Ask here first'));
-      await settle(t);
-      expect(perms.askFirst, isTrue, reason: 'asking again takes access away, which always works');
-      await t.tap(find.text('Ask here first'));
-      await look('frozen', 'you can only take access away');
-      expect(perms.askFirst, isTrue);
-      engine.host.pc.peer = null;
-      navKey.currentState!.popUntil((r) => r.isFirst);
-      await settle(t);
-
-      // The question.
-      final a = PcAsk('p1');
-      engine.host.pc.ask = a;
-      final ctx = navKey.currentContext!;
-      unawaited(showSheet<void>(ctx, (_) => PcAskSheet(a), dismissible: false));
-      await look('ask', 'wants to use this PC');
-      await t.ensureVisible(find.textContaining('Always allow Maya'));
-      await settle(t);
-      await t.tap(find.textContaining('Always allow Maya'));
-      await settle(t);
-      expect(a.answer.isCompleted, isTrue);
-      expect(await a.answer.future, PcAnswer.always);
-      engine.host.pc.ask = null;
-      navKey.currentState!.popUntil((r) => r.isFirst);
-      await settle(t);
-
-      // The computer's screen.
-      final v = _View()..w = 1600;
-      v.h = 1000;
-      v.screens = 2;
-      v.status = 'live';
-      v.control = true;
-      v.frames = 1;
-      navKey.currentState!.push(fade<void>(PcLive(view: v, name: 'Studio PC')));
-      await look('live', 'Screen 1');
-      if (shape == 'phone') {
-        final pad = t.getCenter(find.byType(Trackpad));
-        await t.tapAt(pad);
-        await t.pump(const Duration(milliseconds: 100));
-        expect(v.sent.whereType<PcButton>().map((b) => (b.button, b.down)), [(PcButton.left, true), (PcButton.left, false)]);
-        v.sent.clear();
-        await t.dragFrom(pad, const Offset(60, 0));
-        await t.pump();
-        expect(v.sent.whereType<PcMove>().last.x, greaterThan(33000));
-        expect(v.sent.whereType<PcButton>(), isEmpty);
-        v.sent.clear();
-        await t.tap(find.text('Right'));
-        await t.pump();
-        expect(v.sent.whereType<PcButton>().map((b) => b.button), [PcButton.right, PcButton.right]);
-        v.sent.clear();
-        // A tap on the picture clicks right there: a quarter from the left, a quarter down.
-        final r = t.getRect(find.bySemanticsLabel('The computer’s screen'));
-        await t.tapAt(Offset(r.left + r.width / 4, r.top + r.height / 4));
-        await t.pump(const Duration(milliseconds: 100));
-        final m = v.sent.whereType<PcMove>().last;
-        expect((m.x / 65535 * 4 - 1).abs(), lessThan(.05));
-        expect((m.y / 65535 * 4 - 1).abs(), lessThan(.05));
-        v.sent.clear();
-        await t.tap(find.text('Keys'));
-        await settle(t);
-        final field = find.byType(TextField);
-        String now() => t.widget<TextField>(field).controller!.text;
-        await t.enterText(field, '${now()}hi');
-        await t.enterText(field, now().substring(0, now().length - 1));
-        await t.tap(find.text('Ctrl'));
-        await t.pump();
-        await t.enterText(field, '${now()}c');
-        await t.testTextInput.receiveAction(TextInputAction.send);
-        await t.pump();
-        expect(v.sent.whereType<PcText>().map((x) => x.text), ['hi']);
-        expect(v.sent.whereType<PcKey>().where((k) => k.down).map((k) => k.sym), [PcKeys.backspace, PcKeys.ctrl, 0x63, PcKeys.enter]);
-        await look('keys', 'Esc');
-        await t.tap(find.text('Zoom'));
-        await look('zoom', 'Zoom');
-      }
-      v.onPc({'control': false});
-      if (shape != 'short') await look('look-only', 'Control is turned off');
-      v.onPc({'live': false, 'why': 'Stopped on the computer'});
-      await settle(t);
-      expect(find.byType(PcLive), findsNothing);
-      await t.pump(const Duration(seconds: 6));
-    });
-  }
 
   testWidgets('the shared screen: start, waiting, looking, controlling, stopped', (t) async {
     MirrorView.noPlayer = true;

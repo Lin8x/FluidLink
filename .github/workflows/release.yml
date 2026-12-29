@@ -42,7 +42,7 @@ jobs:
       - name: Build dependencies
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libfuse2 libmpv-dev libepoxy-dev
+          sudo apt-get install -y -qq clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libfuse2 libmpv-dev libepoxy-dev libvpx-dev libpipewire-0.3-dev libxtst-dev libxfixes-dev libxrandr-dev
           curl -fsSLo "$RUNNER_TEMP/appimagetool" https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
           chmod +x "$RUNNER_TEMP/appimagetool"
       - name: Build
@@ -70,6 +70,13 @@ jobs:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: stable
           cache: true
+      - uses: actions/cache@v4
+        with:
+          path: C:\vcpkg\installed
+          key: vpx-static-1
+      - name: Video library
+        shell: pwsh
+        run: ./scripts/windows-vpx.ps1
       - name: Build
         shell: bash
         run: |
