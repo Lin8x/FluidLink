@@ -13,6 +13,9 @@ import 'scrcpy.dart';
 /// the device. Left click or touch taps, right click is Back, middle click is Home, the wheel
 /// scrolls, and the keyboard types on the device while the view has focus.
 class MirrorView extends StatefulWidget {
+  /// Tests of the page around it have no video player.
+  @visibleForTesting
+  static bool noPlayer = false;
   final MirrorSession session;
   final bool autofocus;
   final void Function(int w, int h)? onSize;
@@ -47,6 +50,7 @@ class MirrorViewState extends State<MirrorView> {
   @override
   void initState() {
     super.initState();
+    if (MirrorView.noPlayer) return;
     s.addListener(_onSession);
     _w = _player.stream.width.listen((v) => _setSize(v ?? 0, _vh));
     _h = _player.stream.height.listen((v) => _setSize(_vw, v ?? 0));
@@ -99,7 +103,7 @@ class MirrorViewState extends State<MirrorView> {
     s.removeListener(_onSession);
     _w?.cancel();
     _h?.cancel();
-    _player.dispose();
+    if (!MirrorView.noPlayer) _player.dispose();
     _focus.dispose();
     super.dispose();
   }
@@ -232,7 +236,7 @@ class MirrorViewState extends State<MirrorView> {
             children: [
               ColoredBox(
                 color: Colors.black,
-                child: Video(controller: _video, controls: NoVideoControls, fill: Colors.black, fit: BoxFit.contain),
+                child: MirrorView.noPlayer ? const SizedBox.expand() : Video(controller: _video, controls: NoVideoControls, fill: Colors.black, fit: BoxFit.contain),
               ),
               Listener(
                 behavior: HitTestBehavior.opaque,

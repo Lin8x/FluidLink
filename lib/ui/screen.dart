@@ -125,7 +125,7 @@ class _Start extends StatelessWidget {
           ? 'Use it with your mouse and keyboard. The phone shows that it’s being shared.'
           : 'The phone asks you to allow it: tap Show, then Share screen. No developer options. Sharing stops when the phone locks.',
       actions: [
-        if (adb || (c.online && can)) Btn.p(again ? 'Start again' : 'Start', icon: Icons.cast_rounded, onTap: () => unawaited(adb ? mirrors.start(c) : mirrors.startShare(c))),
+        if (adb || (c.online && can)) Btn.p(again ? 'Start again' : 'Start', icon: Icons.cast_rounded, onTap: () => unawaited(adb ? mirrors.begin(c) : mirrors.startShare(c))),
         Btn.t('Apps in their own windows', onTap: () => openAppWindowsSetup(c)),
       ],
     );

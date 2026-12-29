@@ -8,6 +8,8 @@ import 'package:fluidlink/app.dart';
 import 'package:fluidlink/core/engine.dart';
 import 'package:fluidlink/core/store.dart';
 import 'package:fluidlink/mirror/adb.dart';
+import 'package:fluidlink/mirror/mirror_view.dart';
+import 'package:fluidlink/mirror/phone_share.dart';
 import 'package:fluidlink/ui/away.dart';
 import 'package:fluidlink/ui/devices.dart';
 import 'package:fluidlink/ui/link.dart';
@@ -192,5 +194,52 @@ void main() {
     expect(engine.store.peers.containsKey('p1'), isTrue);
     await save(t, 'flow-confirm');
     await t.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('the shared screen: start, waiting, looking, controlling, stopped', (t) async {
+    MirrorView.noPlayer = true;
+    final c = PeerConn(engine, engine.store.peers['p1']!)..online = true;
+    engine.conns['p1'] = c;
+    engine.select('p1');
+    addTearDown(() {
+      engine.conns.remove('p1');
+      mirrors.sessions.remove('p1');
+    });
+    for (final (shape, size) in [('desktop', const Size(1280, 800)), ('narrow', const Size(480, 800)), ('short', const Size(700, 320))]) {
+      mirrors.sessions.remove('p1');
+      c.status = {};
+      await open(t, size);
+      navKey.currentState!.push(fade<void>(const Scaffold(body: ScreenPage())));
+      Future<void> look(String name, String text) async {
+        mirrors.touchForTest();
+        await settle(t);
+        expect(t.takeException(), isNull, reason: '$shape $name');
+        expect(find.textContaining(text), findsWidgets, reason: '$shape $name');
+        await save(t, 'screen-$shape-$name');
+      }
+
+      await look('old', 'Update FluidLink on the phone first');
+      c.status = {
+        'caps': ['screenShare'],
+      };
+      await look('start', 'See Maya’s phone here');
+      final s = PhoneShare.to(c)..waiting = true;
+      mirrors.sessions['p1'] = s;
+      await look('waiting', 'Tap Show on the phone');
+      s
+        ..waiting = false
+        ..status = 'live';
+      await look('look', 'You can look, but not click yet');
+      s.control = true;
+      await look('control', 'Waiting for the first picture');
+      expect(find.text('Turn on control'), findsNothing);
+      s
+        ..status = 'ended'
+        ..endedWhy = 'The phone locked, so sharing stopped';
+      await look('ended', 'The phone locked');
+      expect(find.text('Start again'), findsOneWidget);
+      navKey.currentState!.popUntil((r) => r.isFirst);
+      await settle(t);
+    }
   });
 }
