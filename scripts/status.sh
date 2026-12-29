@@ -12,7 +12,7 @@ dirty=$(git status --porcelain | wc -l)
 ahead=$(git rev-list --count origin/main..HEAD 2>/dev/null || echo ?); behind=$(git rev-list --count HEAD..origin/main 2>/dev/null || echo ?)
 remote_ver=$(git show origin/main:VERSION 2>/dev/null || echo ?)
 rel=$( (command -v gh > /dev/null && gh release view -R "$repo" --json tagName,publishedAt,isPrerelease,assets -q '.tagName+" "+.publishedAt+" "+(.assets|map(.name)|join(","))' 2>/dev/null) || curl -fsSL "https://api.github.com/repos/$repo/releases/latest" 2>/dev/null | /usr/bin/env python3 -c 'import json,sys; d=json.load(sys.stdin); print(d["tag_name"], d["published_at"], ",".join(a["name"] for a in d["assets"]))' 2>/dev/null || echo "none")
-expected="FluidLink-Linux-x86_64.AppImage FluidLink-Linux-amd64.deb FluidLink-Linux-x86_64.tar.gz FluidLink-Windows-x64-Setup.exe FluidLink-Windows-x64-Portable.zip FluidLink-macOS.dmg FluidLink-Android-arm64-v8a.apk FluidLink-Android-armeabi-v7a.apk FluidLink-Android-x86_64.apk latest.json"
+expected="FluidLink-Linux-x86_64.AppImage FluidLink-Linux-amd64.deb FluidLink-Linux-x86_64.tar.gz FluidLink-Windows-x64-Setup.exe FluidLink-Windows-x64-Portable.zip FluidLink-Android-arm64-v8a.apk FluidLink-Android-armeabi-v7a.apk FluidLink-Android-x86_64.apk latest.json"
 missing=""; for f in $expected; do [[ "$rel" == *"$f"* ]] || missing="$missing $f"; done
 signed=$([[ "$rel" == *SHA256SUMS.asc* ]] && echo yes || echo no)
 pending=$(git log --oneline "${tag}..HEAD" 2>/dev/null | grep -E '^[0-9a-f]+ (feat|fix|perf)' | wc -l)
