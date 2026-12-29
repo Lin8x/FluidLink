@@ -145,6 +145,11 @@ class Mirrors extends ChangeNotifier {
     await s.start();
   }
 
+  /// Start pressed: over adb when that is set up and there right now, else by asking the phone.
+  Future<void> begin(PeerConn c) async => await stateFor(c) == AdbState.ready ? start(c) : startShare(c);
+
+  void touchForTest() => notifyListeners();
+
   /// Moves the shared screen into its own window, without asking on the phone again.
   Future<void> moveToWindow(PeerConn c) async {
     final s = sessions[c.peer.id];
