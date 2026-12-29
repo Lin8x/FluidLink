@@ -72,4 +72,21 @@ void main() {
     }
     s.closePlayer();
   });
+
+  test('scrcpy packets become a plain stream that marks the end of each picture, however they were cut', () {
+    List<int> packet(int flags, List<int> d) => [flags, 0, 0, 0, 0, 0, 0, 9, 0, 0, 0, d.length, ...d];
+    final all = [
+      ...packet(0x40, [0, 0, 0, 1, 7, 1]),
+      ...packet(0x20, [0, 0, 0, 1, 5, 2]),
+      ...packet(0, [0, 0, 0, 1, 1, 3]),
+    ];
+    for (final cut in [1, 5, 13, all.length]) {
+      final s = ScrcpyPackets();
+      final out = <int>[];
+      for (var i = 0; i < all.length; i += cut) {
+        out.addAll(s.add(Uint8List.fromList(all.sublist(i, i + cut > all.length ? all.length : i + cut))));
+      }
+      expect(out, [0, 0, 0, 1, 7, 1, 0, 0, 0, 1, 5, 2, ...kPictureEnd, 0, 0, 0, 1, 1, 3, ...kPictureEnd]);
+    }
+  });
 }

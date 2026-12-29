@@ -75,6 +75,7 @@ class MirrorSession extends ChangeNotifier {
   void Function(String text)? onPhoneClipboard;
 
   final _tail = H264Tail();
+  final _packets = ScrcpyPackets();
   int bytesIn = 0;
 
   MirrorSession({required this.serial, this.target = const MirrorTarget.screen(), this.maxSize = 1920, this.bitRate = 8000000, this.maxFps = 60, this.stayAwake = true, this.screenOff = false});
@@ -113,6 +114,7 @@ class MirrorSession extends ChangeNotifier {
     if (target.virtual) ...['new_display=${target.width}x${target.height}/${target.dpi}', 'vd_destroy_content=true', 'flex_display=true'],
     'raw_stream=true',
     'send_dummy_byte=true',
+    'send_frame_meta=true',
   ];
 
   Future<void> start() async {
@@ -168,9 +170,15 @@ class MirrorSession extends ChangeNotifier {
         }
         _video = s;
         // The dummy byte, then any video already sent.
-        if (d.length > 1) _tail.add(d.sublist(1));
         _videoSub = sub;
-        sub.onData(onVideo);
+        void take(Uint8List d) {
+          final v = _packets.add(d);
+          if (v.isNotEmpty) onVideo(v);
+        }
+
+        take(d.sublist(1));
+        take(buf.takeBytes());
+        sub.onData(take);
         sub.onDone(_onVideoDone);
       }
       _control = await Socket.connect('127.0.0.1', _fwdPort!);

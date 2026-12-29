@@ -353,12 +353,16 @@ private class Encoder(w: Int, h: Int, rate: Int, fps: Int, private val out: Outp
                 if (i < 0) continue
                 val b = codec.getOutputBuffer(i)
                 if (b != null && info.size > 0) {
-                    if (buf.size < info.size) buf = ByteArray(info.size * 2)
+                    if (buf.size < info.size + END.size) buf = ByteArray(info.size * 2 + END.size)
                     b.position(info.offset)
                     b.get(buf, 0, info.size)
                 }
-                val n = info.size
-                if (n > 0 && info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG == 0) pictures = true
+                var n = info.size
+                if (n > 0 && info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG == 0) {
+                    pictures = true
+                    END.copyInto(buf, n)
+                    n += END.size
+                }
                 codec.releaseOutputBuffer(i, false)
                 // Waits while the network is slow; the encoder then skips frames instead of queueing them.
                 if (n > 0) out.write(buf, 0, n)
@@ -369,6 +373,11 @@ private class Encoder(w: Int, h: Int, rate: Int, fps: Int, private val out: Outp
                 lost()
             }
         }
+    }
+
+    private companion object {
+        /** "This picture is complete": otherwise a player waits for the next one before it shows it. */
+        val END = byteArrayOf(0, 0, 0, 1, 9, 0xf0.toByte())
     }
 
     /** Nothing more is written; the surface can still be drawn to. */

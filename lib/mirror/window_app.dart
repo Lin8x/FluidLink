@@ -72,8 +72,10 @@ class _MirrorWindowAppState extends State<MirrorWindowApp> with WindowListener {
         _poll = Timer.periodic(const Duration(seconds: 3), (_) => _state(peer, s as PhoneShare));
       } else {
         // The virtual screen starts at the window's size, and follows it from then on.
-        while (widget.app != null && _area == null && mounted) {
-          await WidgetsBinding.instance.endOfFrame;
+        // A new window gets its real size only after a moment.
+        for (Size? was; widget.app != null && mounted && (_area == null || was != _area);) {
+          was = _area;
+          await Future.delayed(const Duration(milliseconds: 250));
         }
         if (!mounted) return;
         final d0 = _sent = _wanted();
