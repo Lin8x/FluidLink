@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -12,18 +13,80 @@ import 'widgets.dart';
 
 String get _device => engine.kind == 'computer' ? 'computer' : engine.kind;
 
-/// The dots and number pad. A keyboard works too.
+/// Phones type the PIN on their own number keyboard, which opens by itself.
+bool get _phoneKeys => defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS;
+
+/// Big boxes for the digits, and one line under them that never changes height, so nothing moves
+/// between typing, confirming and an error. Computers also get a number pad; their keyboard works too.
 class PinPad extends StatefulWidget {
   final String value;
   final ValueChanged<String> onChanged;
   final VoidCallback onDone;
   final bool enabled;
-  const PinPad({super.key, required this.value, required this.onChanged, required this.onDone, this.enabled = true});
+
+  /// What the line under the boxes says; a problem shows in [err]'s place instead.
+  final String hint;
+  final String? err;
+
+  /// How many boxes to show before typing (as many as the PIN has, when it's typed again).
+  final int slots;
+  const PinPad({super.key, required this.value, required this.onChanged, required this.onDone, this.enabled = true, this.hint = '', this.err, this.slots = 4});
   @override
   State<PinPad> createState() => _PinPadState();
 }
 
-class _PinPadState extends State<PinPad> {
+class _PinPadState extends State<PinPad> with WidgetsBindingObserver {
+  final focus = FocusNode();
+  late final text = TextEditingController(text: widget.value);
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didUpdateWidget(PinPad old) {
+    super.didUpdateWidget(old);
+    if (text.text != widget.value) {
+      text.value = TextEditingValue(
+        text: widget.value,
+        selection: TextSelection.collapsed(offset: widget.value.length),
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    focus.dispose();
+    text.dispose();
+    super.dispose();
+  }
+
+  /// Android puts the keyboard away while the app is in the background.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState s) {
+    if (s == AppLifecycleState.resumed && (ModalRoute.of(context)?.isCurrent ?? true)) afterBuild(_keyboard);
+  }
+
+  void _keyboard() {
+    if (!mounted || !_phoneKeys) return;
+    if (focus.hasFocus) {
+      SystemChannels.textInput.invokeMethod<void>('TextInput.show');
+    } else {
+      focus.requestFocus();
+    }
+  }
+
+  void _typed(String v) {
+    if (widget.enabled) {
+      widget.onChanged(v);
+    } else {
+      text.text = widget.value;
+    }
+  }
+
   void _key(String k) {
     if (!widget.enabled) return;
     final v = widget.value;
@@ -34,9 +97,151 @@ class _PinPadState extends State<PinPad> {
     }
   }
 
+  void _done() {
+    if (widget.enabled && widget.value.length >= 4) widget.onDone();
+  }
+
+  Widget _boxes(Pal pal) {
+    final n = widget.value.length, count = n > widget.slots ? n : widget.slots;
+    return LayoutBuilder(
+      builder: (_, box) {
+        final gap = count > 6 ? 6.0 : 12.0, w = ((box.maxWidth - gap * (count - 1)) / count).clamp(12.0, 64.0);
+        return Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            for (var i = 0; i < count; i++)
+              Container(
+                width: w,
+                height: 72,
+                margin: EdgeInsets.only(left: i == 0 ? 0 : gap),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: pal.s2,
+                  borderRadius: BorderRadius.circular(w < 32 ? 8 : 18),
+                  border: Border.all(color: i == n ? pal.p : Colors.transparent, width: 2),
+                ),
+                child: i < n
+                    ? Container(
+                        width: w < 32 ? 10 : 20,
+                        height: w < 32 ? 10 : 20,
+                        decoration: BoxDecoration(shape: BoxShape.circle, color: pal.p),
+                      )
+                    : null,
+              ),
+          ],
+        );
+      },
+    );
+  }
+
+  /// The real text box lies over the boxes, see-through, so the phone's keyboard, screen readers
+  /// and scrolling it into view all work as usual.
+  Widget _field(Pal pal) => Stack(
+    children: [
+      Positioned.fill(child: ExcludeSemantics(child: _boxes(pal))),
+      Positioned.fill(
+        child: Semantics(
+          label: 'PIN',
+          child: TextField(
+            controller: text,
+            focusNode: focus,
+            autofocus: true,
+            obscureText: true,
+            autocorrect: false,
+            enableSuggestions: false,
+            enableInteractiveSelection: false,
+            showCursor: false,
+            keyboardType: TextInputType.number,
+            textInputAction: TextInputAction.done,
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(12)],
+            scrollPadding: const EdgeInsets.fromLTRB(20, 20, 20, 70),
+            expands: false,
+            style: const TextStyle(color: Colors.transparent, fontSize: 20),
+            decoration: const InputDecoration(
+              border: InputBorder.none,
+              enabledBorder: InputBorder.none,
+              focusedBorder: InputBorder.none,
+              filled: false,
+              contentPadding: EdgeInsets.symmetric(vertical: 24),
+            ),
+            onTap: _keyboard,
+            onChanged: _typed,
+            onEditingComplete: _done, // instead of the usual, which puts the keyboard away
+          ),
+        ),
+      ),
+    ],
+  );
+
+  Widget _pad(Pal pal) => SizedBox(
+    width: 330,
+    child: GridView.count(
+      shrinkWrap: true,
+      padding: EdgeInsets.zero,
+      physics: const NeverScrollableScrollPhysics(),
+      crossAxisCount: 3,
+      mainAxisSpacing: 10,
+      crossAxisSpacing: 10,
+      childAspectRatio: 1.55,
+      children: [
+        for (final k in ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', 'x'])
+          if (k.isEmpty)
+            const SizedBox()
+          else
+            Semantics(
+              button: true,
+              label: k == 'x' ? 'Delete' : k,
+              excludeSemantics: true,
+              onTap: () => _key(k),
+              child: Material(
+                color: k == 'x' ? Colors.transparent : pal.s2,
+                shape: const StadiumBorder(),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  canRequestFocus: false,
+                  onTap: () => _key(k),
+                  child: Center(
+                    child: k == 'x'
+                        ? Icon(Icons.backspace_rounded, size: 28, color: pal.mut)
+                        : Text(
+                            k,
+                            style: TextStyle(fontSize: 30, fontWeight: FontWeight.w500, color: pal.ink),
+                          ),
+                  ),
+                ),
+              ),
+            ),
+      ],
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
-    final pal = context.pal, n = widget.value.length;
+    final pal = context.pal, n = widget.value.length, err = widget.err;
+    final line = SizedBox(
+      height: MediaQuery.textScalerOf(context).scale(15) * 1.35 * 2 + 12,
+      child: Center(
+        child: Semantics(
+          liveRegion: err != null,
+          child: Text(
+            err ?? widget.hint,
+            textAlign: TextAlign.center,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(fontSize: 15, height: 1.35, fontWeight: err == null ? FontWeight.w400 : FontWeight.w600, color: err == null ? pal.mut : pal.err),
+          ),
+        ),
+      ),
+    );
+    if (_phoneKeys) {
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SizedBox(height: 72, width: 380, child: _field(pal)),
+          line,
+        ],
+      );
+    }
     return Focus(
       autofocus: true,
       onKeyEvent: (_, e) {
@@ -45,7 +250,7 @@ class _PinPadState extends State<PinPad> {
           _key('x');
         } else if (e.logicalKey == LogicalKeyboardKey.enter || e.logicalKey == LogicalKeyboardKey.numpadEnter) {
           if (e is! KeyDownEvent || n < 4) return KeyEventResult.ignored;
-          widget.onDone();
+          _done();
         } else if (e.character != null && RegExp(r'^\d$').hasMatch(e.character!)) {
           _key(e.character!);
         } else {
@@ -59,65 +264,10 @@ class _PinPadState extends State<PinPad> {
           Semantics(
             liveRegion: true,
             label: '$n digits typed',
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 14),
-              child: Wrap(
-                spacing: 12,
-                children: [
-                  for (var i = 0; i < (n < 4 ? 4 : n); i++)
-                    Container(
-                      width: 15,
-                      height: 15,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: i < n ? pal.p : Colors.transparent,
-                        border: Border.all(color: i < n ? pal.p : pal.mut, width: 2),
-                      ),
-                    ),
-                ],
-              ),
-            ),
+            child: SizedBox(height: 72, width: 380, child: _boxes(pal)),
           ),
-          SizedBox(
-            width: 264,
-            child: GridView.count(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              crossAxisCount: 3,
-              mainAxisSpacing: 8,
-              crossAxisSpacing: 8,
-              childAspectRatio: 1.5,
-              children: [
-                for (final k in ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', 'x'])
-                  if (k.isEmpty)
-                    const SizedBox()
-                  else
-                    Semantics(
-                      button: true,
-                      label: k == 'x' ? 'Delete' : k,
-                      excludeSemantics: true,
-                      onTap: () => _key(k),
-                      child: Material(
-                        color: k == 'x' ? Colors.transparent : pal.s2,
-                        shape: const StadiumBorder(),
-                        clipBehavior: Clip.antiAlias,
-                        child: InkWell(
-                          canRequestFocus: false,
-                          onTap: () => _key(k),
-                          child: Center(
-                            child: k == 'x'
-                                ? Icon(Icons.backspace_rounded, color: pal.mut)
-                                : Text(
-                                    k,
-                                    style: TextStyle(fontSize: 23, fontWeight: FontWeight.w500, color: pal.ink),
-                                  ),
-                          ),
-                        ),
-                      ),
-                    ),
-              ],
-            ),
-          ),
+          line,
+          _pad(pal),
         ],
       ),
     );
@@ -194,13 +344,16 @@ class _ProveState extends State<_Prove> {
   @override
   Widget build(BuildContext context) {
     final w = lock.wait, secs = w.inSeconds + 1;
+    final waiting = 'Too many wrong tries. Try again in ${secs < 90 ? '$secs seconds' : '${(secs / 60).ceil()} minutes'}.';
     if (!touched) return Btn.p('Use fingerprint or face', big: true, icon: Icons.fingerprint_rounded, onTap: _touch);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (w > Duration.zero)
-          Note(icon: Icons.timer_rounded, tint: context.pal.warn, text: 'Too many wrong tries. Try again in ${secs < 90 ? '$secs seconds' : '${(secs / 60).ceil()} minutes'}.')
+        if (lock.isPin)
+          const SizedBox()
+        else if (w > Duration.zero)
+          Note(icon: Icons.timer_rounded, tint: context.pal.warn, text: waiting)
         else if (err != null)
           Semantics(
             liveRegion: true,
@@ -208,7 +361,17 @@ class _ProveState extends State<_Prove> {
           ),
         if (lock.isPin)
           Center(
-            child: PinPad(value: pin, onChanged: (v) => setState(() => pin = v), onDone: _go, enabled: !busy && w == Duration.zero),
+            child: PinPad(
+              value: pin,
+              onChanged: (v) => setState(() {
+                pin = v;
+                err = null;
+              }),
+              onDone: _go,
+              enabled: !busy && w == Duration.zero,
+              hint: 'Type your PIN',
+              err: w > Duration.zero ? waiting : err,
+            ),
           )
         else
           Padding(
@@ -355,12 +518,14 @@ class _PinPageState extends State<PinPage> {
   @override
   Widget build(BuildContext context) {
     final what = usePin ? 'PIN' : 'password', bio = engine.lock.biometrics ? 'with your fingerprint or face ' : '';
+    final choose = 'Choose a $what', again = 'Type the same $what again', why = 'You’ll use it ${bio}to open FluidLink on this $_device. It keeps your texts and photos private.';
     return StepPage(
       bar: 'Protect FluidLink',
       step: first == null ? 1 : 2,
       of: 2,
-      title: first == null ? 'Choose a $what' : 'Type the same $what again',
-      text: first == null ? 'You’ll use it ${bio}to open FluidLink on this $_device. It keeps your texts and photos private.' : null,
+      title: first == null ? choose : again,
+      text: first == null ? why : null,
+      sameHeightAs: [(choose, why), (again, null)],
       onBack: first == null
           ? null
           : () => setState(() {
@@ -368,29 +533,41 @@ class _PinPageState extends State<PinPage> {
               _clear();
             }),
       main: Btn.p(busy ? 'Saving…' : 'Continue', big: true, onTap: busy || value.length < 4 ? null : _next),
-      alt: first != null
-          ? null
-          : Btn.t(
-              usePin ? 'Use a password instead' : 'Use a PIN instead',
-              onTap: () => setState(() {
-                usePin = !usePin;
-                err = null;
-                _clear();
-              }),
-            ),
+      // Keeps its place on the second step, so the main button doesn't move either.
+      alt: Visibility.maintain(
+        visible: first == null,
+        child: Btn.t(
+          usePin ? 'Use a password instead' : 'Use a PIN instead',
+          onTap: first != null
+              ? null
+              : () => setState(() {
+                  usePin = !usePin;
+                  err = null;
+                  _clear();
+                }),
+        ),
+      ),
       children: [
-        if (err != null)
-          Semantics(
-            liveRegion: true,
-            child: Note(icon: Icons.error_rounded, tint: context.pal.err, text: err!),
-          ),
-        if (usePin) ...[
+        if (usePin)
           Center(
-            child: PinPad(value: pin, onChanged: (v) => setState(() => pin = v), onDone: _next),
-          ),
-          const SizedBox(height: 10),
-          Center(child: Mut(pin.length < 4 ? '4 to 12 digits' : '${pin.length} of up to 12 digits')),
-        ] else ...[
+            child: PinPad(
+              value: pin,
+              onChanged: (v) => setState(() {
+                pin = v;
+                err = null;
+              }),
+              onDone: _next,
+              enabled: !busy,
+              slots: first?.length ?? 4,
+              hint: first != null
+                  ? 'The same digits as before'
+                  : pin.length < 4
+                  ? '4 to 12 digits'
+                  : '${pin.length} of up to 12 digits',
+              err: err,
+            ),
+          )
+        else ...[
           SecretField(
             key: ValueKey(first == null),
             label: 'Password',
@@ -401,6 +578,11 @@ class _PinPageState extends State<PinPage> {
             onChanged: (_) => setState(() {}),
             onSubmitted: (_) => _next(),
           ),
+          if (err != null)
+            Semantics(
+              liveRegion: true,
+              child: Note(icon: Icons.error_rounded, tint: context.pal.err, text: err!),
+            ),
         ],
       ],
     );

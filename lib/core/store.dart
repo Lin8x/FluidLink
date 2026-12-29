@@ -96,6 +96,8 @@ class Peer {
   String? approvedBy; // the device this link was approved on
   DateTime? linkedAt;
   String clipMode; // how this device shares its clipboard with this one (ClipMode name)
+  String? ownName; // what it calls itself; [name] may have been changed here
+  Set<String> notSame; // look-alikes the person said are other devices
 
   Peer({
     required this.id,
@@ -114,7 +116,10 @@ class Peer {
     this.remote,
     this.approvedBy,
     this.linkedAt,
+    this.ownName,
+    Set<String>? notSame,
   }) : addresses = addresses ?? [],
+       notSame = notSame ?? {},
        perms = perms ?? Perms();
 
   bool get phoneLike => kind == 'phone' || kind == 'tablet';
@@ -136,6 +141,8 @@ class Peer {
     'remote': remote,
     'approvedBy': approvedBy,
     'linkedAt': linkedAt?.toIso8601String(),
+    'ownName': ownName,
+    'notSame': notSame.toList(),
   };
   static Peer fromJson(Map j) => Peer(
     id: j['id'],
@@ -154,6 +161,8 @@ class Peer {
     remote: j['remote'],
     approvedBy: j['approvedBy'],
     linkedAt: j['linkedAt'] == null ? null : DateTime.tryParse(j['linkedAt']),
+    ownName: j['ownName'],
+    notSame: Set<String>.from(j['notSame'] ?? const []),
   );
 }
 

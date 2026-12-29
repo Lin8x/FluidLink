@@ -28,7 +28,8 @@
     "FluidLink has no server, web page or command line, so those connection types are left out. A linked computer that stays on at home is the meeting point.",
     "Cloudflare page names and token permissions must be checked in the live dashboard before building.",
     "Approved by Dan on 2026-12-29 (draft 4).",
-    "Built 2026-12-29 except: recovery words and Test restore, automatic Cloudflare setup (setup token, device passes), the TV screens (FluidLink has no TV app) and passing a link request on to the home computer. Those stay as the reference for later."
+    "Built 2026-12-29 except: recovery words and Test restore, automatic Cloudflare setup (setup token, device passes), the TV screens (FluidLink has no TV app) and passing a link request on to the home computer. Those stay as the reference for later.",
+    "Changed 2026-12-29, asked by Dan after trying the app: bigger PIN boxes that stay in the same place when typing the PIN again, and Unlink in plain sight on each device. Built in the app at the same time; on Android the phone's own number keyboard opens instead of the number pad drawn here. The app also asks 'Is this the same phone as before?' when a device seems to be linked twice; that card isn't drawn here."
   ],
   "superseded_by": null
 }

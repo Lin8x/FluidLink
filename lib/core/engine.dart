@@ -28,7 +28,10 @@ class PairPrompt {
   /// What the new device may use here, chosen before saying yes.
   Perms perms = Perms();
   final Completer<bool> answer = Completer();
-  PairPrompt(this.pairId, this.name, this.kind, this.code);
+
+  /// The asking device's id.
+  final String from;
+  PairPrompt(this.pairId, this.name, this.kind, this.code, {this.from = ''});
 }
 
 /// Linking from this side: shows the code until the other device says yes or no.
@@ -293,6 +296,7 @@ class PeerConn extends ChangeNotifier {
       peer.addresses.add(h);
     }
     if (status['model'] != null) peer.model = '${status['model']}';
+    if (status['name'] != null) peer.ownName = '${status['name']}';
     if (status.containsKey('remote')) peer.remote = status['remote'] as String?;
     // Its other addresses (a VPN, another network), told over the encrypted connection.
     for (final a in List.from(status['addresses'] as List? ?? const []).whereType<String>().take(8)) {
@@ -719,7 +723,7 @@ class Engine extends ChangeNotifier {
               approvedBy: '${info['name']}',
               linkedAt: DateTime.now(),
             );
-            await _addPeer(peer);
+            await _addPeer(peer, chosen: false);
             a.peer = peer;
             a.set('approved');
             return;
@@ -739,7 +743,16 @@ class Engine extends ChangeNotifier {
     return a;
   }
 
-  Future<void> _addPeer(Peer peer) async {
+  /// [chosen] is false where nobody was asked what the new device may use.
+  Future<void> _addPeer(Peer peer, {bool chosen = true}) async {
+    peer.ownName ??= peer.name;
+    final old = store.peers[peer.id];
+    // The very same key linking again is the same device: it keeps its name and settings here.
+    if (old != null && old.fingerprint == peer.fingerprint) {
+      final perms = peer.perms;
+      _inherit(peer, old);
+      if (chosen) peer.perms = perms..mutedApps = {...perms.mutedApps, ...old.perms.mutedApps};
+    }
     store.peers[peer.id] = peer;
     await store.savePeers();
     settings.selectedPeer ??= peer.id;
@@ -849,7 +862,7 @@ class Engine extends ChangeNotifier {
     // A valid one-time code (from the QR code or typed address) still shows the digits, so
     // the person can see which device is linking, but is used up by this attempt.
     if (_inviteOk(s.req['invite'])) invite = null;
-    final prompt = PairPrompt(s.id, '${s.req['name']}', '${s.req['kind']}', s.code!);
+    final prompt = PairPrompt(s.id, '${s.req['name']}', '${s.req['kind']}', s.code!, from: '${s.req['id']}');
     pairPrompt = prompt;
     notifyListeners();
     prompt.answer.future.timeout(const Duration(minutes: 3), onTimeout: () => false).then((yes) async {
@@ -895,6 +908,66 @@ class Engine extends ChangeNotifier {
     if (settings.selectedPeer == peer.id) settings.selectedPeer = null;
     await store.savePeers();
     await store.saveSettings();
+    notifyListeners();
+  }
+
+  /// Gives [peer] the name and settings of [old]. What it may use never gets wider by this.
+  void _inherit(Peer peer, Peer old) {
+    final a = peer.perms, b = old.perms;
+    peer
+      ..name = old.name
+      ..clipMode = old.clipMode
+      ..adbSerial ??= old.adbSerial
+      ..model ??= old.model
+      ..notSame.addAll(old.notSame)
+      ..perms = Perms(
+        photos: a.photos && b.photos,
+        files: a.files && b.files,
+        notifications: a.notifications && b.notifications,
+        messages: a.messages && b.messages,
+        clipboard: a.clipboard && b.clipboard,
+        tools: a.tools && b.tools,
+        mutedApps: {...a.mutedApps, ...b.mutedApps},
+      );
+  }
+
+  /// An older entry that is probably [peer] too, linked before a reinstall or reset: the same kind
+  /// of device with the same model or name, and not connected while [peer] is. Only a reason to ask
+  /// the person; it grants nothing.
+  Peer? lookalike(Peer peer) {
+    if (conns[peer.id]?.online != true) return null;
+    String norm(String? s) => (s ?? '').trim().toLowerCase();
+    for (final o in store.peers.values) {
+      if (o.id == peer.id || conns[o.id]?.online == true || o.kind != peer.kind || norm(o.os) != norm(peer.os)) continue;
+      if (peer.notSame.contains(o.id) || o.notSame.contains(peer.id)) continue;
+      final m = norm(o.model), n = norm(peer.model);
+      if (m.isNotEmpty && n.isNotEmpty) {
+        if (m == n) return o;
+        continue;
+      }
+      final names = {norm(o.name), norm(o.ownName)}..remove('');
+      if (names.contains(norm(peer.name)) || names.contains(norm(peer.ownName))) return o;
+    }
+    return null;
+  }
+
+  /// "Yes, the same device": one entry with the old one's name and settings. The old key stops
+  /// working; [peer] stays trusted by its own key, from its own linking.
+  Future<void> joinSame(Peer peer, Peer old) async {
+    if (store.peers[peer.id] != peer || store.peers[old.id] != old) return;
+    _inherit(peer, old);
+    List<String> moved(List<String> l) => [for (final k in l) k.startsWith('${old.id}/') ? '${peer.id}/${k.substring(old.id.length + 1)}' : k];
+    settings
+      ..pinnedApps = moved(settings.pinnedApps).toSet().toList()
+      ..recentApps = moved(settings.recentApps).toSet().toList();
+    if (settings.selectedPeer == old.id) settings.selectedPeer = peer.id;
+    await unlink(old);
+  }
+
+  /// "No, another one": both stay, and FluidLink doesn't ask again.
+  Future<void> keepBoth(Peer peer, Peer old) async {
+    peer.notSame.add(old.id);
+    await store.savePeers();
     notifyListeners();
   }
 

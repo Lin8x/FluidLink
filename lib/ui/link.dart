@@ -13,6 +13,7 @@ import '../core/native.dart';
 import '../core/ring_notice.dart';
 import '../core/store.dart';
 import '../core/util.dart';
+import 'devices.dart';
 import 'firewall_card.dart';
 import 'save.dart';
 import 'security.dart';
@@ -155,7 +156,7 @@ class _ApprovePageState extends State<ApprovePage> {
     if (!everything) pp.perms = Perms(notifications: false, messages: false, clipboard: false, tools: false);
     done = true;
     pp.answer.complete(true);
-    unawaited(Navigator.of(context).pushReplacement(fade<void>(LinkedPage(name: pp.name))));
+    unawaited(Navigator.of(context).pushReplacement(fade<void>(LinkedPage(name: pp.name, id: pp.from))));
   }
 
   @override
@@ -202,7 +203,8 @@ class _ApprovePageState extends State<ApprovePage> {
 /// "Connected", then the PIN when there isn't one yet.
 class LinkedPage extends StatefulWidget {
   final String name;
-  const LinkedPage({super.key, required this.name});
+  final String? id;
+  const LinkedPage({super.key, required this.name, this.id});
   @override
   State<LinkedPage> createState() => _LinkedPageState();
 }
@@ -230,6 +232,7 @@ class _LinkedPageState extends State<LinkedPage> {
       return DonePage(
         title: 'Connected',
         text: 'This ${engine.kind} and ${widget.name} are linked. They connect by themselves from now on.',
+        children: [SameDevice(only: widget.id ?? '')],
         main: pin ? Btn.p('Done', big: true, onTap: () => Navigator.of(context).popUntil((r) => r.isFirst)) : Btn.p('Next: choose a PIN', big: true, onTap: () => choosePin(context)),
         alt: pin ? null : Btn.t('Later', onTap: () => Navigator.of(context).popUntil((r) => r.isFirst)),
       );
@@ -515,7 +518,7 @@ class _AttemptView extends StatelessWidget {
 
     if (a.status == 'approved') {
       if (a.peer != null) afterBuild(() => engine.select(a.peer!.id));
-      return LinkedPage(name: a.name);
+      return LinkedPage(name: a.name, id: a.peer?.id);
     }
     if (a.status == 'waiting' && a.code != null) {
       return StepPage(

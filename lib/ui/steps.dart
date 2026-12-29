@@ -14,7 +14,39 @@ class StepPage extends StatelessWidget {
   final Widget? main, alt;
   final VoidCallback? onBack;
   final bool wide;
-  const StepPage({super.key, required this.bar, required this.title, this.text, this.step = 0, this.of = 0, this.children = const [], this.main, this.alt, this.onBack, this.wide = false});
+
+  /// Titles and texts of the steps before and after: the heading takes as much room as the tallest
+  /// of them, so what's below it stays exactly where it was.
+  final List<(String, String?)> sameHeightAs;
+  const StepPage({
+    super.key,
+    required this.bar,
+    required this.title,
+    this.text,
+    this.step = 0,
+    this.of = 0,
+    this.children = const [],
+    this.main,
+    this.alt,
+    this.onBack,
+    this.wide = false,
+    this.sameHeightAs = const [],
+  });
+
+  Widget _head(Pal pal, String title, String? text) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Semantics(
+        header: true,
+        child: Text(
+          title,
+          style: TextStyle(fontSize: 25, height: 1.2, fontWeight: FontWeight.w600, color: pal.ink),
+        ),
+      ),
+      if (text != null) ...[const SizedBox(height: 8), Mut(text, size: 15.5)],
+    ],
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -71,14 +103,12 @@ class StepPage extends StatelessWidget {
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Semantics(
-                          header: true,
-                          child: Text(
-                            title,
-                            style: TextStyle(fontSize: 25, height: 1.2, fontWeight: FontWeight.w600, color: pal.ink),
-                          ),
+                        Stack(
+                          children: [
+                            for (final (t, x) in sameHeightAs) Visibility.maintain(visible: false, child: ExcludeSemantics(child: _head(pal, t, x))),
+                            _head(pal, title, text),
+                          ],
                         ),
-                        if (text != null) ...[const SizedBox(height: 8), Mut(text!, size: 15.5)],
                         const SizedBox(height: 16),
                         ...children,
                       ],
