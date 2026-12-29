@@ -114,7 +114,10 @@ class _PcAskSheetState extends State<PcAskSheet> {
   }
 
   void _on() {
-    if (mounted && engine.host.pc.ask != widget.ask) Navigator.of(context).pop();
+    if (!mounted || engine.host.pc.ask == widget.ask) return;
+    // Once: another pop while this closes would take the page behind it.
+    engine.host.pc.removeListener(_on);
+    Navigator.of(context).pop();
   }
 
   void _say(PcAnswer a) {

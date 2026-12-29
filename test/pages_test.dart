@@ -198,6 +198,21 @@ void main() {
       engine.host.pc.ask = null;
       navKey.currentState!.popUntil((r) => r.isFirst);
       await settle(t);
+      // Answered, it closes itself and nothing else, however often the state changes.
+      final again = PcAsk('p1');
+      engine.host.pc.ask = again;
+      navKey.currentState!.push(fade<void>(const Scaffold(body: Text('the page behind'))));
+      unawaited(showSheet<void>(ctx, (_) => PcAskSheet(again), dismissible: false));
+      await settle(t);
+      engine.host.pc.ask = null;
+      engine.host.pc
+        ..notifyListeners()
+        ..notifyListeners();
+      await settle(t);
+      expect(find.byType(PcAskSheet), findsNothing);
+      expect(find.text('the page behind'), findsOneWidget);
+      navKey.currentState!.popUntil((r) => r.isFirst);
+      await settle(t);
 
       // The computer's screen.
       final v = _View()..w = 1600;
