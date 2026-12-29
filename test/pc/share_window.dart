@@ -89,7 +89,7 @@ Future<void> drive() async {
   // The phone: Android's part is played here, all of FluidLink's own is real.
   final sock = p.join(tmp.path, 's.sock');
   final video = await File(Platform.environment['VIDEO']!).readAsBytes();
-  var sharing = false, control = false;
+  var sharing = false, control = false, still = false;
   Map state() => {'type': 'screen', 'sharing': sharing, 'control': control, 'reason': ''};
   Timer? feed;
   phone.host.screen.fake = (m, a) async {
@@ -107,6 +107,7 @@ Future<void> drive() async {
         var i = 0;
         // About as fast as it was filmed; the header comes only once, at the start.
         feed = Timer.periodic(const Duration(milliseconds: 50), (t) {
+          if (still) return;
           final n = (i + video.length ~/ 1200).clamp(0, video.length);
           if (n > i) s.add(video.sublist(i, n));
           i = n;
@@ -159,6 +160,24 @@ Future<void> drive() async {
   await Future.delayed(const Duration(seconds: 2));
   shell.go(Place.screen);
   await picture('5-back-from-home');
+
+  // A screen that stands still for a while, then moves again.
+  still = true;
+  await Future.delayed(const Duration(seconds: 9));
+  Future<List<int>> now(String name) async {
+    await picture(name);
+    return File(p.join(shots, '$name.png')).readAsBytes();
+  }
+
+  final before = await now('6-still');
+  still = false;
+  await Future.delayed(const Duration(seconds: 3));
+  final after = await now('7-moving-again');
+  var same = before.length == after.length;
+  for (var i = 0; same && i < before.length; i++) {
+    same = before[i] == after[i];
+  }
+  if (same) throw StateError('the picture froze after the screen stood still');
 }
 
 Future<void> main(List<String> args) async {

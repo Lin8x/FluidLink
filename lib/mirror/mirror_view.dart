@@ -84,6 +84,8 @@ class MirrorViewState extends State<MirrorView> {
           ('load-unsafe-playlists', 'yes'),
           // For finding out why a picture doesn't show.
           if (Platform.environment['FLUIDLINK_PLAYER_LOG'] case final String log) ...[('msg-level', 'all=v'), ('log-file', log)],
+          // media_kit's 5 seconds would end the video whenever the screen stands still that long.
+          ('network-timeout', '0'),
           ('profile', 'low-latency'),
           ('demuxer-lavf-format', 'h264'),
           ('demuxer-lavf-o', 'fflags=+nobuffer'),
