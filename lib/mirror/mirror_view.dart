@@ -40,6 +40,7 @@ class MirrorViewState extends State<MirrorView> {
   late final VideoController _video = VideoController(_player);
   final _focus = FocusNode(debugLabel: 'mirror');
   StreamSubscription<int?>? _w, _h;
+  StreamSubscription<String>? _errors;
   String? _opened;
   int _vw = 0, _vh = 0;
   final Set<int> _fingers = {};
@@ -51,6 +52,7 @@ class MirrorViewState extends State<MirrorView> {
   void initState() {
     super.initState();
     if (MirrorView.noPlayer) return;
+    _errors = _player.stream.error.listen((e) => debugPrint('player: $e'));
     s.addListener(_onSession);
     _w = _player.stream.width.listen((v) => _setSize(v ?? 0, _vh));
     _h = _player.stream.height.listen((v) => _setSize(_vw, v ?? 0));
@@ -76,6 +78,9 @@ class MirrorViewState extends State<MirrorView> {
       if (np is NativePlayer) {
         // Lowest delay: no buffering, show each frame as soon as it's decoded.
         for (final (k, v) in [
+          // media_kit opens every address through a playlist file, where the player refuses tcp://.
+          // The only address here is FluidLink's own, on this computer.
+          ('load-unsafe-playlists', 'yes'),
           ('profile', 'low-latency'),
           ('demuxer-lavf-format', 'h264'),
           ('demuxer-lavf-o', 'fflags=+nobuffer'),
@@ -90,7 +95,9 @@ class MirrorViewState extends State<MirrorView> {
         ]) {
           try {
             await np.setProperty(k, v);
-          } catch (_) {}
+          } catch (e) {
+            debugPrint('player option $k: $e');
+          }
         }
       }
       await _player.open(Media(url), play: true);
@@ -103,6 +110,7 @@ class MirrorViewState extends State<MirrorView> {
     s.removeListener(_onSession);
     _w?.cancel();
     _h?.cancel();
+    _errors?.cancel();
     if (!MirrorView.noPlayer) _player.dispose();
     _focus.dispose();
     super.dispose();
