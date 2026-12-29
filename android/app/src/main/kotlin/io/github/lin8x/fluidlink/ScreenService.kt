@@ -9,6 +9,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ServiceInfo
+import android.content.res.Configuration
 import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
 import android.media.MediaCodec
@@ -120,10 +121,25 @@ class ScreenService : Service() {
         override fun onDisplayAdded(id: Int) {}
         override fun onDisplayRemoved(id: Int) {}
         override fun onDisplayChanged(id: Int) {
-            if (id != Display.DEFAULT_DISPLAY || socket == null) return
-            val (w, h, _) = screen(this@ScreenService)
-            if (w != width || h != height) startEncoder()
+            if (id != Display.DEFAULT_DISPLAY) return
+            // Android can say this before the new size can be read here, and only says it once.
+            h.removeCallbacks(turned)
+            turned.run()
+            h.postDelayed(turned, 300)
+            h.postDelayed(turned, 1500)
         }
+    }
+
+    /** Starts the picture again when the screen has another shape than it. */
+    private val turned = Runnable {
+        if (done || socket == null) return@Runnable
+        val (w, hh, _) = screen(this)
+        if (w != width || hh != height) startEncoder()
+    }
+
+    override fun onConfigurationChanged(c: Configuration) {
+        super.onConfigurationChanged(c)
+        h.post(turned)
     }
 
     /** The computer is there: connect to FluidLink's server in this app and start the picture. */

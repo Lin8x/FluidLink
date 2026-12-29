@@ -266,10 +266,18 @@ void main() {
     await sh('am start -a android.settings.SETTINGS');
     await Future.delayed(const Duration(seconds: 2));
     var had = sizes;
-    await turn(1);
-    await waitFor(wide, 'the emulator itself to turn');
-    await waitFor(() => sizes > had, 'a new picture size after turning');
-    await turn(0);
+    // Several times: Android sometimes announces a turn before the new size can be read.
+    for (var i = 0; i < 4; i++) {
+      had = sizes;
+      await turn(1);
+      await waitFor(wide, 'the emulator itself to turn');
+      await waitFor(() => sizes > had, 'a new picture size after turning, round $i');
+      await Future.delayed(const Duration(seconds: 2));
+      had = sizes;
+      await turn(0);
+      await waitFor(() => sizes > had, 'a new picture size after turning back, round $i');
+      await Future.delayed(const Duration(seconds: 2));
+    }
     await Future.delayed(const Duration(seconds: 3));
 
     // 5. The connection breaks: it comes back without asking.
