@@ -82,8 +82,8 @@ details>div{display:grid;gap:10px}
 .draw{width:100%;display:block;border-radius:16px;background:var(--s1)}.draw text{font:600 12px "Roboto Flex",sans-serif;fill:#eceef4}
 .sw{width:50px;height:30px;border-radius:99px;background:var(--s3);position:relative;flex:none}.sw::after{content:"";position:absolute;left:4px;top:4px;width:22px;height:22px;border-radius:50%;background:#d5d7e0}
 [aria-checked=true]>.sw{background:var(--p)}[aria-checked=true]>.sw::after{left:24px;background:#fff}
-.pins{display:flex;gap:12px;justify-content:center;min-height:26px;align-items:center}.pins i{width:15px;height:15px;border-radius:50%;border:2px solid var(--mut)}.pins i.on{background:var(--p2);border-color:var(--p2)}
-.pad{display:grid;grid-template-columns:repeat(3,72px);gap:9px;justify-content:center}.pad button{height:54px;border:0;border-radius:18px;background:var(--s2);font-size:22px;display:grid;place-items:center}
+.pins{display:flex;gap:12px;justify-content:center;height:72px}.pins i{flex:0 1 64px;border-radius:18px;background:var(--s2);display:grid;place-items:center}.pins i.on::after{content:"";width:20px;height:20px;border-radius:50%;background:var(--p2)}.pinline{height:52px;margin:0;display:grid;place-items:center;text-align:center;color:var(--mut)}.pinline.bad{color:var(--err);font-weight:600}
+.pad{display:grid;grid-template-columns:repeat(3,96px);gap:10px;justify-content:center}.pad button{height:54px;border:0;border-radius:18px;background:var(--s2);font-size:22px;display:grid;place-items:center}
 .words{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;background:var(--s1);border-radius:18px;padding:12px}.words span{font-weight:600;font-size:15px}.words small{display:inline-block;width:22px}
 .chips{display:flex;flex-wrap:wrap;gap:8px}.chips button{border:1px solid var(--line);background:none;border-radius:12px;min-height:44px;padding:0 14px;font-weight:600}.chips button[aria-pressed=true]{background:var(--pc);border-color:var(--p)}
 .over{position:absolute;inset:0;background:rgba(0,0,0,.72);display:grid;align-items:end;justify-items:center;z-index:5}
