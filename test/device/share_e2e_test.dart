@@ -54,13 +54,15 @@ Future<String> tree() async {
 /// Presses the first of [texts] on the screen like a finger that moves a little.
 Future<bool> press(List<String> texts) async {
   final xml = await tree();
+  if (xml.contains('t responding')) texts = ['Wait']; // the slow emulator's launcher, not FluidLink
+  final waiting = texts.length == 1 && texts.first == 'Wait';
   // The exact words first: "Allow" is also how the question above that button starts.
   for (final (t, rest) in [for (final t in texts) (t, ''), for (final t in texts) (t, '[^"]*')]) {
     final m = RegExp('(?:text|content-desc)="${RegExp.escape(t)}$rest"[^>]*bounds="\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]"', caseSensitive: false).firstMatch(xml);
     if (m == null) continue;
     final x = (int.parse(m[1]!) + int.parse(m[3]!)) ~/ 2, y = (int.parse(m[2]!) + int.parse(m[4]!)) ~/ 2;
     await sh('input swipe $x $y ${x + 3} ${y + 3} 70');
-    return true;
+    return !waiting;
   }
   return false;
 }
