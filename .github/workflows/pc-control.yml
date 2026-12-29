@@ -48,7 +48,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - run: sudo apt-get update -qq && sudo apt-get install -y -qq cmake pkg-config libvpx-dev libpipewire-0.3-dev libxtst-dev libxfixes-dev libxrandr-dev pipewire pipewire-bin wireplumber gstreamer1.0-tools gstreamer1.0-plugins-base gstreamer1.0-pipewire python3-gi dbus ffmpeg
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq cmake pkg-config libglib2.0-dev libvpx-dev libpipewire-0.3-dev libxtst-dev libxfixes-dev libxrandr-dev pipewire pipewire-bin wireplumber gstreamer1.0-tools gstreamer1.0-plugins-base gstreamer1.0-pipewire python3-gi dbus ffmpeg
       - run: ./scripts/test-wayland.sh
       - uses: actions/upload-artifact@v4
         if: always()
