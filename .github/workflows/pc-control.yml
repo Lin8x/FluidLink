@@ -18,6 +18,7 @@ on:
       - test/pc/use_pc.dart
       - test/device/use_pc_e2e_test.dart
       - 'scripts/test-use-pc*.sh'
+      - scripts/test-wayland.sh
       - scripts/windows-vpx.ps1
       - .github/workflows/pc-control.yml
 permissions:
@@ -42,6 +43,18 @@ jobs:
         with:
           name: use-linux
           path: out/shots
+  wayland:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq cmake pkg-config libvpx-dev libpipewire-0.3-dev libxtst-dev libxfixes-dev libxrandr-dev pipewire pipewire-bin wireplumber gstreamer1.0-tools gstreamer1.0-plugins-base gstreamer1.0-pipewire python3-gi dbus ffmpeg
+      - run: ./scripts/test-wayland.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: use-wayland
+          path: out
   windows:
     runs-on: windows-latest
     timeout-minutes: 45
