@@ -10,6 +10,7 @@ import '../core/discovery.dart';
 import '../core/engine.dart';
 import '../core/firewall.dart';
 import '../core/util.dart';
+import 'firewall_card.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -464,39 +465,7 @@ class _NothingFoundState extends State<_NothingFound> {
           ),
           if (engine.server.port == 0)
             Note(icon: Icons.error_outline_rounded, tint: pal.err, text: 'FluidLink couldn’t open port $kPort here, so other devices can’t reach it. ${engine.server.error ?? ''}'),
-          if (fw.blocking) ...[
-            Note(
-              icon: Icons.shield_rounded,
-              tint: pal.warn,
-              text: fw.sure
-                  ? 'This computer’s firewall (${fw.name}) blocks FluidLink’s port $kPort, so other devices can’t find or reach it. Open it with:'
-                  : 'This computer’s firewall (${fw.name}) is on and may block FluidLink’s port $kPort. If nothing shows up, open it with:',
-            ),
-            const SizedBox(height: 6),
-            Box(
-              color: pal.s2,
-              radius: 12,
-              padding: const EdgeInsets.fromLTRB(12, 6, 4, 6),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: SelectableText(
-                      fw.fix!,
-                      style: TextStyle(fontFamily: 'monospace', fontSize: 13, color: pal.ink),
-                    ),
-                  ),
-                  IconBtn(
-                    Icons.content_copy_rounded,
-                    tip: 'Copy command',
-                    onTap: () {
-                      Clipboard.setData(ClipboardData(text: fw.fix!));
-                      snack(context, 'Command copied. Run it in a terminal, then Look again.');
-                    },
-                  ),
-                ],
-              ),
-            ),
-          ],
+          const FirewallCard(),
           const SizedBox(height: 8),
           const Mut('Also check: both on the same Wi-Fi (not a guest network, which keeps devices apart), and on the phone FluidLink is open and allowed to use the network.', size: 13),
           const SizedBox(height: 10),

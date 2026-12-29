@@ -206,6 +206,9 @@ class Settings {
   /// Linux AppImage: keep FluidLink in the app menu (with its icon).
   bool appMenu = true;
 
+  /// FluidLink opened its port in this computer's firewall (Allow through firewall).
+  bool firewallOpened = false;
+
   Map<String, dynamic> toJson() => {
     'deviceName': deviceName,
     'onboarded': onboarded,
@@ -230,6 +233,7 @@ class Settings {
     'recent': recentApps,
     'selected': selectedPeer,
     'appMenu': appMenu,
+    'firewallOpened': firewallOpened,
   };
 
   static Settings fromJson(Map j) {
@@ -257,6 +261,7 @@ class Settings {
     s.recentApps = List<String>.from(j['recent'] ?? const []);
     s.selectedPeer = j['selected'];
     s.appMenu = j['appMenu'] ?? true;
+    s.firewallOpened = j['firewallOpened'] ?? false;
     return s;
   }
 }

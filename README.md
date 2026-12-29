@@ -150,7 +150,7 @@ devices**; unlinking takes effect right away on both sides.
 
 Firewall: FluidLink uses **TCP and UDP port 47830** on your local network. If devices don't find
 each other, a firewall on the computer is the usual reason (the app shows this under **Link › Find
-nearby** when nothing turns up). On Linux with ufw: `sudo ufw allow 47830/tcp && sudo ufw allow 47830/udp`
+nearby** when nothing turns up, with an **Allow through firewall** button that asks for your password; it is also in Settings › This device). By hand, on Linux with ufw: `sudo ufw allow 47830/tcp && sudo ufw allow 47830/udp`
 (after installing the .deb, `sudo ufw allow FluidLink` does the same); with firewalld:
 `sudo firewall-cmd --permanent --add-port=47830/tcp --add-port=47830/udp && sudo firewall-cmd --reload`.
 Windows and macOS ask the first time FluidLink starts: choose Allow. Guest Wi-Fi networks often keep

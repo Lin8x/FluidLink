@@ -37,4 +37,37 @@ void main() {
   test('ufw on but accepting by default: open', () {
     expect(ufwState(conf: on, defaults: 'DEFAULT_INPUT_POLICY="ACCEPT"\n', rules: '').blocking, isFalse);
   });
+
+  test('ufw: opened with pkexec, both protocols', () {
+    final c = allowCommand(const FirewallState('ufw', true, ufwFix))!;
+    expect(c.first, 'pkexec');
+    expect(c.last, 'ufw allow 47830/tcp && ufw allow 47830/udp');
+  });
+
+  test('firewalld: permanent rule, then reload', () {
+    final c = allowCommand(const FirewallState('firewalld', true, firewalldFix))!;
+    expect(c.first, 'pkexec');
+    expect(c.last, contains('--add-port=47830/tcp --add-port=47830/udp'));
+    expect(c.last, endsWith('firewall-cmd --reload'));
+  });
+
+  test('Windows: elevated netsh rules, private networks only', () {
+    final c = allowCommand(const FirewallState('Windows Firewall', true, windowsFix), windows: true)!;
+    expect(c.first, 'powershell');
+    expect(c.last, contains('-Verb RunAs'));
+    expect(c.last, contains('protocol=TCP localport=47830 profile=private'));
+    expect(c.last, contains('protocol=UDP localport=47830 profile=private'));
+  });
+
+  test('nothing to run when no firewall is known', () {
+    expect(allowCommand(FirewallState.none), isNull);
+  });
+
+  test('the outcome of the password prompt', () {
+    expect(resultOf(0), AllowResult.done);
+    expect(resultOf(126), AllowResult.canceled); // closed the password window
+    expect(resultOf(127), AllowResult.canceled); // not allowed
+    expect(resultOf(1), AllowResult.failed);
+    expect(resultOf(1223, windows: true), AllowResult.canceled);
+  });
 }

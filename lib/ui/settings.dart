@@ -15,6 +15,7 @@ import '../core/pgp.dart';
 import '../core/updates.dart';
 import '../core/util.dart';
 import '../mirror/adb.dart';
+import 'firewall_card.dart';
 import 'home.dart';
 import 'layout.dart';
 import 'link.dart';
@@ -160,6 +161,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 onChanged: engine.setDiscoverable,
               ),
               Tile(icon: Icons.qr_code_2_rounded, title: 'Link a device', sub: 'Find nearby, show or scan a QR code, or type it in', onTap: () => openLink(context)),
+              if (isDesktop) const Padding(padding: EdgeInsets.fromLTRB(12, 8, 12, 8), child: FirewallCard(always: true)),
               if (DesktopEntry.applies)
                 SwitchTile(
                   icon: Icons.apps_rounded,
