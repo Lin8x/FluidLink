@@ -1,0 +1,36 @@
+name: PC screen
+# The real Linux app showing a shared screen, on a virtual display. Runs by hand
+# (gh workflow run pc-share.yml) and when that code changes. Pictures are kept as artifacts.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, 'fix/**']
+    paths:
+      - 'lib/mirror/**'
+      - lib/ui/screen.dart
+      - 'test/pc/**'
+      - scripts/test-share-pc.sh
+      - scripts/phone-video.py
+      - .github/workflows/pc-share.yml
+permissions:
+  contents: read
+env:
+  FLUTTER_VERSION: 3.50.3
+jobs:
+  pc:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libmpv-dev libepoxy-dev ffmpeg xvfb imagemagick openbox dbus-x11
+      - run: ./scripts/test-share-pc.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pc-screen
+          path: out/shots
