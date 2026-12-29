@@ -1,6 +1,19 @@
 # Changelog
 
 Everything that changed in FluidLink, newest first.
+## 0.3.0 (2026-12-29)
+
+### Documentation
+- Share and control the phone without developer options
+- Record approval of the screen sharing mockup
+- Say that Mac builds are paused
+
+### Fixed
+- Don't cover the control page with the sharing notification
+- Drags stay smooth and keep their speed when the phone is busy
+
+### New
+- See and control the phone without developer options
 ## 0.2.1 (2026-12-29)
 
 ### Fixed

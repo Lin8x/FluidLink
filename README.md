@@ -89,19 +89,11 @@ update; remove it in Settings › Apps or with `-Uninstall`.
 
 ### Mac
 
-[<img src="docs/images/get-github.svg" height="48" alt="Download the macOS disk image from GitHub">](https://github.com/Lin8x/FluidLink/releases/latest/download/FluidLink-macOS.dmg)
-[<img src="docs/images/get-command.svg" height="48" alt="Install with one Terminal command">](#mac)
-
-- Disk image (Apple silicon and Intel): [FluidLink-macOS.dmg](https://github.com/Lin8x/FluidLink/releases/latest/download/FluidLink-macOS.dmg)
-- One line in Terminal (checks the signature and checksum, installs into ~/Applications):
-
-  ```bash
-  curl -fsSL https://raw.githubusercontent.com/Lin8x/FluidLink/main/install.sh | bash
-  ```
-
-macOS 12 or newer. It isn't notarized yet (no paid Apple Developer ID), so Gatekeeper blocks the
-first open: right-click FluidLink › **Open**, or allow it in System Settings › Privacy & Security.
-Remove it with `... | bash -s -- --uninstall` or by dragging it to the Trash.
+Mac builds are paused for now. The last one is
+[FluidLink 0.2.0](https://github.com/Lin8x/FluidLink/releases/download/v0.2.0/FluidLink-macOS.dmg)
+(macOS 12 or newer, Apple silicon and Intel), without newer features. It isn't notarized, so
+Gatekeeper blocks the first open: right-click FluidLink › **Open**, or allow it in System Settings ›
+Privacy & Security. Remove it by dragging it to the Trash.
 
 ### Linux
 
