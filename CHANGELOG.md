@@ -1,6 +1,21 @@
 # Changelog
 
 Everything that changed in FluidLink, newest first.
+## 0.1.4 (2026-12-29)
+
+### Documentation
+- Draft the linking and away-from-home mockup
+- Copy and save the recovery words and linking code
+- Save the recovery words and linking code as a file
+- Type or paste the setup token in a hidden text box
+- Record approval of the connections mockup
+
+### Fixed
+- Devices find each other on the same network
+
+### New
+- Clipboard sharing per device, like Universal Clipboard and KDE Connect
+- Allow through firewall
 ## 0.1.3 (2026-12-24)
 
 ### Fixed
