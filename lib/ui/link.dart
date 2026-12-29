@@ -10,6 +10,7 @@ import '../core/discovery.dart';
 import '../core/engine.dart';
 import '../core/firewall.dart';
 import '../core/native.dart';
+import '../core/ring_notice.dart';
 import '../core/store.dart';
 import '../core/util.dart';
 import 'firewall_card.dart';
@@ -212,7 +213,7 @@ class _LinkedPageState extends State<LinkedPage> {
     super.initState();
     // Android's own question, once there is something to notify about: the connection, and a
     // way to stop the phone when the other device rings it.
-    if (Native.on) unawaited(_askToNotify());
+    unawaited(Native.on ? _askToNotify() : RingNotice.ask());
   }
 
   Future<void> _askToNotify() async {

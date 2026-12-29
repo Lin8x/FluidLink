@@ -2,9 +2,14 @@
 #define RUNNER_FLUTTER_WINDOW_H_
 
 #include <flutter/dart_project.h>
+#include <flutter/encodable_value.h>
 #include <flutter/flutter_view_controller.h>
+#include <flutter/method_channel.h>
+
+#include <shellapi.h>
 
 #include <memory>
+#include <string>
 
 #include "win32_window.h"
 
@@ -28,6 +33,14 @@ class FlutterWindow : public Win32Window {
 
   // The Flutter instance hosted by this window.
   std::unique_ptr<flutter::FlutterViewController> flutter_controller_;
+
+  // "... is ringing this computer": a notification, with an icon in the
+  // notification area while it rings. Clicking either one stops it.
+  bool ShowRing(const std::string& title);
+  void HideRing();
+  std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>> ring_;
+  NOTIFYICONDATAW ring_icon_ = {};
+  bool ring_shown_ = false;
 };
 
 #endif  // RUNNER_FLUTTER_WINDOW_H_

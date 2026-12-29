@@ -65,7 +65,9 @@ class _RingSheetState extends State<RingSheet> {
           Note(
             icon: Icons.notifications_off_rounded,
             tint: context.pal.warn,
-            text: 'Notifications from FluidLink are off on $name, so it can’t be stopped there. Open FluidLink on it and tap Turn on.',
+            text: widget.conn.peer.os.toLowerCase() == 'android'
+                ? 'Notifications from FluidLink are off on $name, so it can’t be stopped there. Open FluidLink on it and tap Turn on.'
+                : 'Notifications from FluidLink are off on $name, so it can’t be stopped there. Allow them in its notification settings.',
           ),
         ],
         const SizedBox(height: 16),

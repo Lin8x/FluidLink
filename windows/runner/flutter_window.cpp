@@ -1,8 +1,15 @@
 #include "flutter_window.h"
 
+#include <flutter/standard_method_codec.h>
+
 #include <optional>
 
 #include "flutter/generated_plugin_registrant.h"
+#include "resource.h"
+
+namespace {
+constexpr UINT kRingMessage = WM_APP + 77;
+}  // namespace
 
 FlutterWindow::FlutterWindow(const flutter::DartProject& project)
     : project_(project) {}
@@ -25,6 +32,29 @@ bool FlutterWindow::OnCreate() {
     return false;
   }
   RegisterPlugins(flutter_controller_->engine());
+  ring_ = std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
+      flutter_controller_->engine()->messenger(), "fluidlink/ring",
+      &flutter::StandardMethodCodec::GetInstance());
+  ring_->SetMethodCallHandler([this](const auto& call, auto result) {
+    if (call.method_name() == "show") {
+      std::string title;
+      if (const auto* args =
+              std::get_if<flutter::EncodableMap>(call.arguments())) {
+        const auto it = args->find(flutter::EncodableValue("title"));
+        if (it != args->end()) {
+          if (const auto* s = std::get_if<std::string>(&it->second)) {
+            title = *s;
+          }
+        }
+      }
+      result->Success(flutter::EncodableValue(ShowRing(title)));
+    } else if (call.method_name() == "hide") {
+      HideRing();
+      result->Success();
+    } else {
+      result->NotImplemented();
+    }
+  });
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
@@ -39,7 +69,50 @@ bool FlutterWindow::OnCreate() {
   return true;
 }
 
+bool FlutterWindow::ShowRing(const std::string& title) {
+  HideRing();
+  ring_icon_ = {};
+  ring_icon_.cbSize = sizeof(ring_icon_);
+  ring_icon_.hWnd = GetHandle();
+  ring_icon_.uID = 1;
+  ring_icon_.uFlags = NIF_ICON | NIF_MESSAGE | NIF_TIP | NIF_SHOWTIP;
+  ring_icon_.uCallbackMessage = kRingMessage;
+  ring_icon_.hIcon =
+      LoadIconW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(IDI_APP_ICON));
+  wcsncpy_s(ring_icon_.szTip, L"Ringing. Click to stop", _TRUNCATE);
+  if (!Shell_NotifyIconW(NIM_ADD, &ring_icon_)) {
+    return false;
+  }
+  ring_shown_ = true;
+  ring_icon_.uVersion = NOTIFYICON_VERSION_4;
+  Shell_NotifyIconW(NIM_SETVERSION, &ring_icon_);
+
+  std::wstring wide;
+  const int size = MultiByteToWideChar(
+      CP_UTF8, 0, title.data(), static_cast<int>(title.size()), nullptr, 0);
+  if (size > 0) {
+    wide.resize(size);
+    MultiByteToWideChar(CP_UTF8, 0, title.data(),
+                        static_cast<int>(title.size()), wide.data(), size);
+  }
+  ring_icon_.uFlags |= NIF_INFO;
+  // The ringing is the sound.
+  ring_icon_.dwInfoFlags = NIIF_INFO | NIIF_NOSOUND;
+  wcsncpy_s(ring_icon_.szInfoTitle, wide.c_str(), _TRUNCATE);
+  wcsncpy_s(ring_icon_.szInfo, L"Click here to stop ringing.", _TRUNCATE);
+  return Shell_NotifyIconW(NIM_MODIFY, &ring_icon_) != FALSE;
+}
+
+void FlutterWindow::HideRing() {
+  if (ring_shown_) {
+    Shell_NotifyIconW(NIM_DELETE, &ring_icon_);
+    ring_shown_ = false;
+  }
+}
+
 void FlutterWindow::OnDestroy() {
+  HideRing();
+  ring_ = nullptr;
   if (flutter_controller_) {
     flutter_controller_ = nullptr;
   }
@@ -51,6 +124,15 @@ LRESULT
 FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
                               WPARAM const wparam,
                               LPARAM const lparam) noexcept {
+  if (message == kRingMessage) {
+    const UINT event = LOWORD(lparam);
+    if (ring_ && (event == NIN_BALLOONUSERCLICK || event == NIN_SELECT ||
+                  event == NIN_KEYSELECT)) {
+      ring_->InvokeMethod("stop", nullptr);
+    }
+    return 0;
+  }
+
   // Give Flutter, including plugins, an opportunity to handle window messages.
   if (flutter_controller_) {
     std::optional<LRESULT> result =

@@ -7,6 +7,7 @@ import 'package:path/path.dart' as p;
 
 import 'clip.dart';
 import 'native.dart';
+import 'ring_notice.dart';
 import 'screen_host.dart';
 import 'server.dart';
 import 'store.dart';
@@ -498,7 +499,7 @@ class Host {
   /// The linked device that rings this one now.
   String? _ringBy;
 
-  /// Rings this device for the linked device [by]. False when Android hides the notification
+  /// Rings this device for the linked device [by]. False when this device hides the notification
   /// that says so and stops it.
   Future<bool> ring(bool on, {String? by}) async {
     final before = _ringBy;
@@ -510,30 +511,55 @@ class Host {
       final m = await Native.map('ring', {'on': on, 'name': store.peers[by]?.name ?? 'Your computer'});
       return m['notice'] != false;
     }
+    _quiet();
+    if (!on) {
+      unawaited(_notice.hide());
+      return true;
+    }
+    if (mute) return true;
+    // Computers: the system's alert sound, over and over. Stops by itself after a minute.
+    _ringEnd = Timer(const Duration(minutes: 1), ringStopped);
+    final seen = await _notice.show(store.peers[by]?.name ?? 'Another device', ringStopped);
+    if (!_ringing) return seen; // stopped already
+    try {
+      final Process proc;
+      if (Platform.isMacOS) {
+        proc = await Process.start('sh', ['-c', r'for i in $(seq 60); do afplay /System/Library/Sounds/Glass.aiff; done']);
+      } else if (Platform.isLinux) {
+        proc = await Process.start('sh', [
+          '-c',
+          r'for i in $(seq 60); do canberra-gtk-play -i phone-incoming-call 2>/dev/null || paplay /usr/share/sounds/freedesktop/stereo/complete.oga 2>/dev/null || printf "\a"; sleep 1; done',
+        ]);
+      } else {
+        proc = await Process.start('powershell', ['-NoProfile', '-Command', r'1..60 | % { [System.Media.SystemSounds]::Exclamation.Play(); Start-Sleep 1 }']);
+      }
+      if (!_ringing || _ringProc != null) {
+        proc.kill(); // stopped, or rung again, while it started
+      } else {
+        _ringProc = proc;
+      }
+    } catch (_) {}
+    return seen;
+  }
+
+  final _notice = RingNotice();
+  Timer? _ringEnd;
+
+  void _quiet() {
+    _ringEnd?.cancel();
+    _ringEnd = null;
     _ringProc?.kill();
     _ringProc = null;
-    if (!on || mute) return true;
-    // Computers: the system's alert sound, a few times.
-    try {
-      if (Platform.isMacOS) {
-        _ringProc = await Process.start('sh', ['-c', 'for i in 1 2 3 4 5 6; do afplay /System/Library/Sounds/Glass.aiff; done']);
-      } else if (Platform.isLinux) {
-        _ringProc = await Process.start('sh', [
-          '-c',
-          'for i in 1 2 3 4 5 6; do canberra-gtk-play -i phone-incoming-call 2>/dev/null || paplay /usr/share/sounds/freedesktop/stereo/complete.oga 2>/dev/null || printf "\\a"; sleep 1; done',
-        ]);
-      } else if (Platform.isWindows) {
-        _ringProc = await Process.start('powershell', ['-NoProfile', '-Command', r'1..6 | % { [System.Media.SystemSounds]::Exclamation.Play(); Start-Sleep 1 }']);
-      }
-      unawaited(_ringProc?.exitCode.then((_) => _ringing = false));
-    } catch (_) {}
-    return true;
   }
 
   /// Stopped on this device, or by itself after a minute.
   void ringStopped() {
     if (!_ringing) return;
     _ringing = false;
+    if (!Platform.isAndroid) {
+      _quiet();
+      unawaited(_notice.hide());
+    }
     events.add('ring', {'for': _ringBy, 'on': false});
     _ringBy = null;
   }
