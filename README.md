@@ -39,8 +39,8 @@ keyboard, open any phone app in a window of its own (pin it to your taskbar, Doc
 browse the phone's photos and files, see and answer notifications and texts, and share the
 clipboard. You can link several phones, tablets and computers.
 
-Devices talk directly over your Wi-Fi or a VPN like Tailscale, over connections encrypted with
-TLS and pinned to each device's own certificate. There's no account, no server and no tracking.
+Devices talk directly over your Wi-Fi, a VPN like Tailscale, or a tunnel you set up for when you're
+out, over connections encrypted with TLS 1.3 and pinned to each device's own certificate. There's no account, no server and no tracking.
 
 It's one app for Windows, macOS, Linux and Android, and its layout follows the window: a narrow
 window gets the phone layout, a wide one the full sidebar, on any system.
@@ -138,19 +138,23 @@ Play's rules don't allow for an app like this.
 
 ## Linking your devices
 
-Open FluidLink on both devices, then on either one: **Link** (top right) and pick a way.
+Open FluidLink on both devices and choose **Link a device**. It goes one step at a time:
 
-1. **Find nearby:** on the same Wi-Fi, the other device shows up by itself. Pick it.
-2. **QR code:** on one device choose **Show QR code**, on the phone **Scan QR code**. Works over a VPN (Tailscale, ZeroTier, WireGuard) or another network. The code is good for 10 minutes and works once.
-3. **Type it in:** the address and port (for example `192.168.1.20:47830` or `my-pc.tail1234.ts.net:47830`), the pairing code, and optionally the fingerprint, each with a Copy button on the other side.
+1. **Connect them.** The computer shows a code (hidden until you tap **Show the code**) and the phone scans it. Or pick the device under **Nearby**, or type its address and code. The code works once, for 10 minutes, and can be copied or saved as a picture or file.
+2. **Compare.** Both screens show the same **6-digit code**.
+3. **Choose what to share** and approve.
 
-Both screens then show the same **6-digit code**. Check it and approve on the other device. On the
-phone, choose what the computer can use. Rename, test or unlink devices in **Settings › Linked
-devices**; unlinking takes effect right away on both sides.
+Then choose a PIN if you like: it locks FluidLink on that device. Rename, test, remove or cut off a lost
+device in **Settings › Linked devices**; it loses access right away.
+
+**When you're out:** open **Connect away from home** on a computer that stays on. It guides you through
+Cloudflare, Tailscale or another VPN, or your own tunnel, and checks each address. The same steps are in
+[docs/remote-access.md](docs/remote-access.md). Controlling the phone's screen still needs your home
+network or a USB cable.
 
 Firewall: FluidLink uses **TCP and UDP port 47830** on your local network. If devices don't find
-each other, a firewall on the computer is the usual reason (the app shows this under **Link › Find
-nearby** when nothing turns up, with an **Allow through firewall** button that asks for your password; it is also in Settings › This device). By hand, on Linux with ufw: `sudo ufw allow 47830/tcp && sudo ufw allow 47830/udp`
+each other, a firewall on the computer is the usual reason (the app shows this under **Link a device ›
+Nearby** when nothing turns up, with an **Allow through firewall** button that asks for your password; it is also in Settings › This device). By hand, on Linux with ufw: `sudo ufw allow 47830/tcp && sudo ufw allow 47830/udp`
 (after installing the .deb, `sudo ufw allow FluidLink` does the same); with firewalld:
 `sudo firewall-cmd --permanent --add-port=47830/tcp --add-port=47830/udp && sudo firewall-cmd --reload`.
 Windows and macOS ask the first time FluidLink starts: choose Allow. Guest Wi-Fi networks often keep
@@ -204,8 +208,10 @@ the check's result in **Settings › About and updates**.
 - The phone decides what each computer can use, and Android's own prompts guard the screen (debugging), notifications and texts.
 - Deletes from a computer go to FluidLink's trash on the phone first and are kept for 30 days.
 
-Details and the parts of the project standard not done yet (encryption at rest, post-quantum key
-exchange, PIN lock): [SECURITY.md](SECURITY.md). Don't call it audited: nobody has reviewed it yet.
+- A tunnel only carries the encrypted connection; it can't read it or pretend to be your device.
+- A PIN or password can lock the app and is asked again before risky actions.
+
+Details, known limits and what isn't done yet (encryption at rest, keys in secure hardware, recovery words): [SECURITY.md](SECURITY.md). Don't call it audited: nobody has reviewed it yet.
 
 ## Coming later
 

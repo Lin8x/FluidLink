@@ -7,6 +7,9 @@ parts are Kotlin in `android/app/src/main/kotlin/`.
 | --- | --- |
 | `lib/core/engine.dart` | This device, linking (6-digit code), and the connection to each linked device (`PeerConn`: finds its address, long-polls its events, reconnects with backoff). |
 | `lib/core/server.dart` | The HTTPS server every device runs (its own certificate), routes, and the event queue linked devices long-poll. |
+| `lib/core/remote.dart` | Connecting away from home: the door for a tunnel (`RemoteGate`, 127.0.0.1:47831) and the relays that carry the pinned TLS inside a WebSocket. A phone that is out opens streams back on request (`/v1/dial`), so it never accepts connections from the internet. |
+| `lib/core/lock.dart` | The PIN or password (Argon2id), when FluidLink locks, and the check before risky actions. |
+| `lib/core/guide.dart` | The one source of the "Connect away from home" guide; `dart run tool/guide.dart` writes [remote-access.md](remote-access.md) from it. |
 | `lib/core/host.dart` | What this device shares: files, photos, notifications, texts, clipboard, ring, links, media, with the per-device permissions checked on every request. |
 | `lib/core/native.dart` | The channel to Android (`Bridge.kt`): MediaStore, notification listener, SMS, clipboard, ringtone, media sessions, the connection service. |
 | `lib/core/discovery.dart`, `client.dart` | UDP discovery on port 47830; the pinned-certificate HTTPS client and the pairing code. |

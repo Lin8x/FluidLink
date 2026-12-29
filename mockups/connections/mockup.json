@@ -8,8 +8,12 @@
   "commit": "a710f94",
   "sources": [
     "lib/ui/link.dart",
-    "lib/ui/settings.dart",
-    "lib/core/engine.dart"
+    "lib/ui/steps.dart",
+    "lib/ui/save.dart",
+    "lib/ui/away.dart",
+    "lib/ui/devices.dart",
+    "lib/ui/security.dart",
+    "lib/core/guide.dart"
   ],
   "screens": [
     "Phone, computer and TV: link a device (scan, nearby, type, show a code), compare codes, choose what to share, approve, choose a PIN, recovery words",
@@ -23,7 +27,8 @@
     "Draft 4 (2026-12-29), asked by Dan: a real text box for the setup token, hidden like a password, with a show button and Paste. Also used for the tunnel code, web address, and typing an address and code.",
     "FluidLink has no server, web page or command line, so those connection types are left out. A linked computer that stays on at home is the meeting point.",
     "Cloudflare page names and token permissions must be checked in the live dashboard before building.",
-    "Approved by Dan on 2026-12-29 (draft 4)."
+    "Approved by Dan on 2026-12-29 (draft 4).",
+    "Built 2026-12-29 except: recovery words and Test restore, automatic Cloudflare setup (setup token, device passes), the TV screens (FluidLink has no TV app) and passing a link request on to the home computer. Those stay as the reference for later."
   ],
   "superseded_by": null
 }

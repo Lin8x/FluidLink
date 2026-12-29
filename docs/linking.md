@@ -12,9 +12,10 @@ address changes. Turn it off in **Settings › This device**; a QR code or typed
 
 ## QR code and typing it in
 
-**Show QR code** encodes `fluidlink://pair?h=<addresses>&p=<port>&fp=<fingerprint>&c=<one-time code>&n=<name>`.
-The one-time code is valid for 10 minutes and works once. **Type it in** takes the same parts by hand.
-Over the internet, put both devices on a VPN (Tailscale, ZeroTier or WireGuard) and use its address.
+**Show a code** (hidden until you tap it) encodes `fluidlink://pair?h=<addresses>&p=<port>&fp=<fingerprint>&c=<one-time code>&n=<name>`.
+The one-time code is valid for 10 minutes and works once. **Type an address and code** takes the
+same parts by hand. The code can be copied, or saved as a picture or a text file; copies aren't sent by clipboard
+sharing and clear after a minute. To use FluidLink when you're out, see [Connect away from home](remote-access.md).
 
 ## The 6-digit code
 
@@ -32,5 +33,6 @@ needed; wireless debugging uses the ports the phone shows on its Wireless debugg
 
 ## Step by step
 
-Open FluidLink on both → **Link** → Find nearby, Show/Scan QR code, or Type it in → check the code →
-approve → on the phone choose what the computer can use → **Settings › Linked devices › Test connection**.
+Open FluidLink on both and choose **Link a device**. Scan the code, pick the device under Nearby, or type
+its address. Check that both show the same 6 digits, choose what to share, and approve. **Linked devices**
+lists every link, with Test connection, Rename, Remove and Lost device.
