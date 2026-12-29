@@ -8,10 +8,12 @@ import 'core/updates.dart';
 import 'ui/layout.dart';
 import 'ui/link.dart';
 import 'ui/screen.dart';
+import 'ui/screen_switches.dart';
 import 'ui/security.dart';
 import 'ui/share_phone.dart';
 import 'ui/shell.dart';
 import 'ui/theme.dart';
+import 'ui/use_pc.dart';
 
 final engine = Engine();
 final updates = Updater(engine);
@@ -45,6 +47,8 @@ class _FluidAppState extends State<FluidApp> with WidgetsBindingObserver {
     engine.addListener(_onEngine);
     clips.start();
     PhonePages.start();
+    PcAsks.start();
+    engine.onPcScreen = pcUse.onEvent;
     mirrors.onOffer = (c) {
       engine.select(c.peer.id);
       shell.go(Place.screen);
@@ -89,6 +93,7 @@ class _FluidAppState extends State<FluidApp> with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    PcAsks.stop();
     clips.dispose();
     engine.removeListener(_onEngine);
     WidgetsBinding.instance.removeObserver(this);

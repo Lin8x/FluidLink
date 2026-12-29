@@ -6,8 +6,10 @@ import 'package:material_ui/material_ui.dart';
 import '../app.dart';
 import '../core/engine.dart';
 import '../core/native.dart';
+import 'screen_switches.dart';
 import 'steps.dart';
 import 'theme.dart';
+import 'use_pc.dart';
 import 'widgets.dart';
 
 /// Listens for the pages Android asks FluidLink to open: "Turn on control" after the first
@@ -37,7 +39,7 @@ class PhonePages {
   }
 }
 
-/// On the phone: share its screen with the selected computer, and the control switch.
+/// On the phone: use the selected computer, and what that computer may do with this screen.
 class SharePhone extends StatelessWidget {
   final PeerConn conn;
   const SharePhone({super.key, required this.conn});
@@ -49,7 +51,6 @@ class SharePhone extends StatelessWidget {
       listenable: sc,
       builder: (context, _) {
         final name = conn.peer.name;
-        final mine = sc.sharing && sc.peer == conn.peer.id;
         return SingleChildScrollView(
           padding: pagePad(context),
           child: Readable(
@@ -57,21 +58,8 @@ class SharePhone extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Box(
-                  padding: const EdgeInsets.all(4),
-                  child: Column(
-                    children: [
-                      Tile(icon: Icons.cast_rounded, title: 'Show the screen', sub: mine ? 'Sharing now' : 'Asks you each time'),
-                      SwitchTile(
-                        icon: Icons.touch_app_rounded,
-                        title: 'Control the phone',
-                        sub: sc.control ? 'On. Works while the screen is shared' : 'Off',
-                        value: sc.control,
-                        onChanged: (on) => on ? PhonePages.openControl() : unawaited(Native.call('controlOff').catchError((_) => null)),
-                      ),
-                    ],
-                  ),
-                ),
+                UsePc(conn),
+                ScreenSwitches(conn),
                 const SizedBox(height: 14),
                 if (sc.sharing)
                   Btn('Stop sharing', icon: Icons.stop_circle_outlined, kind: BtnKind.danger, big: true, onTap: () => unawaited(sc.stop()))
@@ -80,7 +68,7 @@ class SharePhone extends StatelessWidget {
                     'Share my screen with $name',
                     icon: Icons.cast_rounded,
                     big: true,
-                    onTap: !conn.online
+                    onTap: !conn.online || !conn.peer.perms.screen
                         ? null
                         : () async {
                             try {

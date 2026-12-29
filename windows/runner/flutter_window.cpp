@@ -9,6 +9,30 @@
 
 namespace {
 constexpr UINT kRingMessage = WM_APP + 77;
+
+std::string TextArg(const flutter::EncodableValue* args, const char* name) {
+  if (const auto* map = std::get_if<flutter::EncodableMap>(args)) {
+    const auto it = map->find(flutter::EncodableValue(name));
+    if (it != map->end()) {
+      if (const auto* s = std::get_if<std::string>(&it->second)) {
+        return *s;
+      }
+    }
+  }
+  return "";
+}
+
+std::wstring Wide(const std::string& s) {
+  std::wstring wide;
+  const int size = MultiByteToWideChar(
+      CP_UTF8, 0, s.data(), static_cast<int>(s.size()), nullptr, 0);
+  if (size > 0) {
+    wide.resize(size);
+    MultiByteToWideChar(CP_UTF8, 0, s.data(), static_cast<int>(s.size()),
+                        wide.data(), size);
+  }
+  return wide;
+}
 }  // namespace
 
 FlutterWindow::FlutterWindow(const flutter::DartProject& project)
@@ -37,19 +61,28 @@ bool FlutterWindow::OnCreate() {
       &flutter::StandardMethodCodec::GetInstance());
   ring_->SetMethodCallHandler([this](const auto& call, auto result) {
     if (call.method_name() == "show") {
-      std::string title;
-      if (const auto* args =
-              std::get_if<flutter::EncodableMap>(call.arguments())) {
-        const auto it = args->find(flutter::EncodableValue("title"));
-        if (it != args->end()) {
-          if (const auto* s = std::get_if<std::string>(&it->second)) {
-            title = *s;
-          }
-        }
-      }
-      result->Success(flutter::EncodableValue(ShowRing(title)));
+      result->Success(flutter::EncodableValue(
+          ShowRing(TextArg(call.arguments(), "title"))));
     } else if (call.method_name() == "hide") {
       HideRing();
+      result->Success();
+    } else {
+      result->NotImplemented();
+    }
+  });
+  pill_ = std::make_unique<Pill>([this] {
+    if (pill_channel_) pill_channel_->InvokeMethod("stop", nullptr);
+  });
+  pill_channel_ =
+      std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
+          flutter_controller_->engine()->messenger(), "fluidlink/pill",
+          &flutter::StandardMethodCodec::GetInstance());
+  pill_channel_->SetMethodCallHandler([this](const auto& call, auto result) {
+    if (call.method_name() == "show") {
+      pill_->Show(Wide(TextArg(call.arguments(), "text")));
+      result->Success();
+    } else if (call.method_name() == "hide") {
+      pill_->Hide();
       result->Success();
     } else {
       result->NotImplemented();
@@ -87,14 +120,7 @@ bool FlutterWindow::ShowRing(const std::string& title) {
   ring_icon_.uVersion = NOTIFYICON_VERSION_4;
   Shell_NotifyIconW(NIM_SETVERSION, &ring_icon_);
 
-  std::wstring wide;
-  const int size = MultiByteToWideChar(
-      CP_UTF8, 0, title.data(), static_cast<int>(title.size()), nullptr, 0);
-  if (size > 0) {
-    wide.resize(size);
-    MultiByteToWideChar(CP_UTF8, 0, title.data(),
-                        static_cast<int>(title.size()), wide.data(), size);
-  }
+  const std::wstring wide = Wide(title);
   ring_icon_.uFlags |= NIF_INFO;
   // The ringing is the sound.
   ring_icon_.dwInfoFlags = NIIF_INFO | NIIF_NOSOUND;
@@ -113,6 +139,8 @@ void FlutterWindow::HideRing() {
 void FlutterWindow::OnDestroy() {
   HideRing();
   ring_ = nullptr;
+  pill_channel_ = nullptr;
+  pill_ = nullptr;
   if (flutter_controller_) {
     flutter_controller_ = nullptr;
   }

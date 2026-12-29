@@ -70,6 +70,17 @@ set_target_properties(${BINARY_NAME}
 )
 
 
+# Showing this computer's screen on a phone (native/screen). Without its libraries the app still
+# builds, just without that; on GitHub, where releases come from, they have to be there.
+pkg_check_modules(FL_SCREEN x11 xext xtst xfixes xrandr libpipewire-0.3 gio-unix-2.0)
+find_library(FL_VPX_LIB NAMES libvpx.a)
+if((FL_SCREEN_FOUND AND FL_VPX_LIB) OR DEFINED ENV{CI})
+  add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../native/screen" "${CMAKE_BINARY_DIR}/screen")
+  add_dependencies(${BINARY_NAME} fluidlink_screen fluidlink_wayland)
+else()
+  message(WARNING "Built without screen sharing from this computer. It needs libvpx-dev libpipewire-0.3-dev libxtst-dev libxfixes-dev libxrandr-dev.")
+endif()
+
 # Generated plugin build rules, which manage building the plugins and adding
 # them to the application.
 include(flutter/generated_plugins.cmake)
@@ -99,6 +110,11 @@ install(FILES "${FLUTTER_ICU_DATA_FILE}" DESTINATION "${INSTALL_BUNDLE_DATA_DIR}
 
 install(FILES "${FLUTTER_LIBRARY}" DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
   COMPONENT Runtime)
+
+if(TARGET fluidlink_screen)
+  install(TARGETS fluidlink_screen fluidlink_wayland LIBRARY DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
+    COMPONENT Runtime)
+endif()
 
 foreach(bundled_library ${PLUGIN_BUNDLED_LIBRARIES})
   install(FILES "${bundled_library}"

@@ -15,6 +15,7 @@ import '../mirror/mirror_view.dart';
 import '../mirror/phone_share.dart';
 import '../mirror/scrcpy.dart';
 import 'layout.dart';
+import 'screen_switches.dart';
 import 'share_phone.dart';
 import 'shell.dart';
 import 'steps.dart';
@@ -110,7 +111,7 @@ class _Start extends StatelessWidget {
     final can = adb || c.can('screenShare');
     final again = l != null;
     final why = l is PhoneShare ? l.endedWhy : l?.error;
-    return Empty(
+    final start = Empty(
       icon: Icons.cast_rounded,
       title: !c.online && !adb
           ? '$name is offline'
@@ -128,6 +129,12 @@ class _Start extends StatelessWidget {
         if (adb || (c.online && can)) Btn.p(again ? 'Start again' : 'Start', icon: Icons.cast_rounded, onTap: () => unawaited(adb ? mirrors.begin(c) : mirrors.startShare(c))),
         Btn.t('Apps in their own windows', onTap: () => openAppWindowsSetup(c)),
       ],
+    );
+    // Whether the phone can see this computer is decided here, on this computer.
+    if (!engine.host.pc.available) return start;
+    return SingleChildScrollView(
+      padding: pagePad(context),
+      child: Readable(max: 560, child: Column(children: [start, ScreenSwitches(c)])),
     );
   }
 }

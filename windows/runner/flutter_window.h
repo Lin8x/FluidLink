@@ -11,6 +11,7 @@
 #include <memory>
 #include <string>
 
+#include "pill.h"
 #include "win32_window.h"
 
 // A window that does nothing but host a Flutter view.
@@ -41,6 +42,10 @@ class FlutterWindow : public Win32Window {
   std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>> ring_;
   NOTIFYICONDATAW ring_icon_ = {};
   bool ring_shown_ = false;
+
+  // A phone sees this computer: the bar with Stop.
+  std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>> pill_channel_;
+  std::unique_ptr<Pill> pill_;
 };
 
 #endif  // RUNNER_FLUTTER_WINDOW_H_

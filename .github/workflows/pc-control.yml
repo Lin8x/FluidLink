@@ -1,0 +1,60 @@
+name: PC control
+# The real app on Linux and Windows, seen and used from a linked phone (test/pc/use_pc.dart).
+# Runs by hand and when that code changes. Pictures are kept as artifacts.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, 'claude/**']
+    paths:
+      - 'native/**'
+      - 'linux/**'
+      - 'windows/**'
+      - 'lib/core/pc_*.dart'
+      - lib/core/screen_lib.dart
+      - test/pc/use_pc.dart
+      - scripts/test-use-pc.sh
+      - scripts/windows-vpx.ps1
+      - .github/workflows/pc-control.yml
+permissions:
+  contents: read
+env:
+  FLUTTER_VERSION: 3.50.3
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libmpv-dev libepoxy-dev libvpx-dev libpipewire-0.3-dev libxtst-dev libxfixes-dev libxrandr-dev ffmpeg xvfb imagemagick openbox dbus-x11
+      - run: ./scripts/test-use-pc.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: use-linux
+          path: out/shots
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - uses: actions/cache@v4
+        with:
+          path: C:\vcpkg\installed
+          key: vpx-static-1
+      - run: ./scripts/windows-vpx.ps1
+      - run: bash scripts/test-use-pc.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: use-windows
+          path: out/shots

@@ -53,6 +53,15 @@ add_subdirectory(${FLUTTER_MANAGED_DIR})
 add_subdirectory("runner")
 
 
+# Showing this computer's screen on a phone (native/screen), with libvpx from
+# scripts/windows-vpx.ps1. On GitHub, where releases come from, it has to be there.
+if(DEFINED ENV{FL_VPX} OR DEFINED ENV{CI})
+  add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../native/screen" "${CMAKE_BINARY_DIR}/screen")
+  add_dependencies(${BINARY_NAME} fluidlink_screen)
+else()
+  message(WARNING "Built without screen sharing from this computer: run scripts/windows-vpx.ps1 first.")
+endif()
+
 # Generated plugin build rules, which manage building the plugins and adding
 # them to the application.
 include(flutter/generated_plugins.cmake)
@@ -80,6 +89,11 @@ install(FILES "${FLUTTER_ICU_DATA_FILE}" DESTINATION "${INSTALL_BUNDLE_DATA_DIR}
 
 install(FILES "${FLUTTER_LIBRARY}" DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
   COMPONENT Runtime)
+
+if(TARGET fluidlink_screen)
+  install(TARGETS fluidlink_screen RUNTIME DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
+    COMPONENT Runtime)
+endif()
 
 if(PLUGIN_BUNDLED_LIBRARIES)
   install(FILES "${PLUGIN_BUNDLED_LIBRARIES}"

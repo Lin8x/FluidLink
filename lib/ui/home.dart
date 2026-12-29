@@ -645,7 +645,18 @@ class PermsCard extends StatelessWidget {
             sw('messages', Icons.chat_rounded, 'Texts', 'Read and send SMS'),
             sw('clipboard', Icons.content_paste_rounded, 'Clipboard', 'Shared both ways'),
             sw('tools', Icons.widgets_rounded, 'Ring, links and media', 'Find my phone, open links, play and pause'),
-            Tile(icon: Icons.cast_rounded, title: 'Screen', sub: 'Asks you every time', subLines: 2),
+            Tile(
+              icon: Icons.cast_rounded,
+              title: 'Screen',
+              sub: !p.screen ? 'Off. Nothing is shown' : 'Asks you every time',
+              subLines: 2,
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () {
+                engine.select(conn.peer.id);
+                navKey.currentState?.popUntil((r) => r.isFirst);
+                shell.go(Place.screen);
+              },
+            ),
           ],
         ),
       ),
