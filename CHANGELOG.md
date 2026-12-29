@@ -1,6 +1,17 @@
 # Changelog
 
 Everything that changed in FluidLink, newest first.
+## 0.4.0 (2026-12-29)
+
+### Fixed
+- Show a notification with Stop while the phone is ringing
+- The shared picture turns with the phone every time
+- The picture shows also when control is turned on, in full screen and after coming back
+- No missing picture after turning a phone whose screen stands still
+- The picture shows: let the video player open FluidLink's own stream
+
+### New
+- Computers show a notification with Stop while they are rung
 ## 0.3.0 (2026-12-29)
 
 ### Documentation
