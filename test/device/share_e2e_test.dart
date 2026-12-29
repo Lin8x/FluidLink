@@ -78,6 +78,8 @@ void main() {
   test('share, look, control and stop', () async {
     HttpOverrides.global = null;
     await sh('pm grant $pkg android.permission.POST_NOTIFICATIONS');
+    // A slow emulator's own "isn't responding" windows would cover the app.
+    await sh('settings put global hide_error_dialogs 1');
     await sh('settings put system accelerometer_rotation 0');
     await sh('settings put system user_rotation 0');
     await adb(['forward', 'tcp:47830', 'tcp:47830']);
