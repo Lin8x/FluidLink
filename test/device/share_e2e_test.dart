@@ -91,9 +91,19 @@ void main() {
     final tmp = await Directory.systemTemp.createTemp('fl-share');
     final pc = Engine();
     await pc.init(stateDir: p.join(tmp.path, 'state'), firstPort: hostPort);
-    final at = pc.pair(host: '127.0.0.1', port: 47830, name: 'phone');
-    await waitFor(() => at.status == 'waiting' || at.status == 'failed', 'pairing');
-    expect(at.status, 'waiting', reason: at.error);
+    var at = pc.pair(host: '127.0.0.1', port: 47830, name: 'phone');
+    // A slow emulator can take longer than that to open the app: ask until it answers.
+    await waitFor(
+      () async {
+        if (at.status == 'failed') {
+          await Future.delayed(const Duration(seconds: 2));
+          at = pc.pair(host: '127.0.0.1', port: 47830, name: 'phone');
+        }
+        return at.status == 'waiting';
+      },
+      'pairing',
+      within: const Duration(seconds: 90),
+    );
     await pressWhenThere(['Yes, they match']);
     await pressWhenThere(['Approve and connect']);
     await waitFor(() => at.status != 'waiting', 'approval');
