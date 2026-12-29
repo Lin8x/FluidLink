@@ -35,6 +35,24 @@ Future<void> shot(String name) async {
   await Process.run('import', ['-window', 'root', p.join(shots, '$name.png')]);
 }
 
+bool _recording = false;
+
+/// Keeps what the video player gets, to look into it afterwards.
+Future<void> record(MirrorSession s) async {
+  if (_recording || s.videoUrl == null) return;
+  _recording = true;
+  final out = File(p.join(shots, 'stream.h264')).openWrite();
+  final t = Stopwatch()..start();
+  (await Socket.connect('127.0.0.1', int.parse(s.videoUrl!.split(':').last))).listen(
+    (d) {
+      out.add(d);
+      stdout.writeln('stream: ${d.length} bytes at ${t.elapsedMilliseconds} ms');
+    },
+    onDone: out.close,
+    onError: (_) {},
+  );
+}
+
 /// The app is on its virtual screen, that screen has the window's shape, and both stay so.
 Future<void> check(String name) async {
   var good = 0;
@@ -47,6 +65,7 @@ Future<void> check(String name) async {
       continue;
     }
     final s = (v.widget as MirrorView).session;
+    await record(s);
     final box = (v.renderObject! as RenderBox).size;
     final d = RegExp(r'DisplayInfo\{"scrcpy".*?real (\d+) x (\d+).*?density (\d+)').firstMatch(await sh('dumpsys display'));
     if (d == null) {
