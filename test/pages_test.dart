@@ -15,6 +15,7 @@ import 'package:fluidlink/ui/screen.dart';
 import 'package:fluidlink/ui/security.dart';
 import 'package:fluidlink/ui/share_phone.dart';
 import 'package:fluidlink/ui/steps.dart';
+import 'package:fluidlink/ui/tools.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 
@@ -84,6 +85,9 @@ void main() {
     'control': () => const ControlPage(),
     'blocked': () => const ControlPage(blocked: true),
     'share': () => Scaffold(body: SharePhone(conn: engine.conns['p1'] ?? PeerConn(engine, engine.store.peers['p1']!))),
+    'ringing': () => Scaffold(
+      body: SingleChildScrollView(child: RingSheet(conn: engine.conns['p1'] ?? PeerConn(engine, engine.store.peers['p1']!), notice: false)),
+    ),
     'windows': () => AppWindowsPage(engine.conns['p1'] ?? PeerConn(engine, engine.store.peers['p1']!)),
   };
 

@@ -13,24 +13,65 @@ import 'widgets.dart';
 
 Future<void> ringDevice(BuildContext context, PeerConn c) async {
   try {
-    await c.post('/v1/ring', {'on': true});
+    final r = await c.post('/v1/ring', {'on': true});
     if (!context.mounted) return;
-    await showSheet(
-      context,
-      (s) => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          SheetTitle('${c.peer.name} is ringing'),
-          const Mut('It rings at full volume, even on silent, until you stop it here or on the device.', size: 15),
-          const SizedBox(height: 16),
-          Btn.p('Stop ringing', big: true, onTap: () => Navigator.of(s).pop()),
-        ],
-      ),
-    );
-    await c.post('/v1/ring', {'on': false});
+    final there = await showSheet<bool>(context, (_) => RingSheet(conn: c, notice: r is! Map || r['notice'] != false));
+    if (there != true) await c.post('/v1/ring', {'on': false});
   } catch (e) {
     if (context.mounted) snack(context, '$e');
+  }
+}
+
+/// "… is ringing". Closes by itself, with true, when it is stopped on the other device.
+class RingSheet extends StatefulWidget {
+  final PeerConn conn;
+
+  /// The other device shows a notification that stops it.
+  final bool notice;
+  const RingSheet({super.key, required this.conn, required this.notice});
+  @override
+  State<RingSheet> createState() => _RingSheetState();
+}
+
+class _RingSheetState extends State<RingSheet> {
+  StreamSubscription? _sub;
+
+  @override
+  void initState() {
+    super.initState();
+    _sub = widget.conn.changes.where((e) => e['type'] == 'ring' && e['on'] == false).listen((_) {
+      // Not while it is already closing: that would close the page behind it.
+      if (mounted && ModalRoute.of(context)?.isCurrent == true) Navigator.of(context).pop(true);
+    });
+  }
+
+  @override
+  void dispose() {
+    _sub?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final name = widget.conn.peer.name;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        SheetTitle('$name is ringing'),
+        Mut(widget.notice ? 'It rings at full volume, even on silent, until you stop it here or on the device.' : 'It rings at full volume, even on silent, until you stop it here.', size: 15),
+        if (!widget.notice) ...[
+          const SizedBox(height: 12),
+          Note(
+            icon: Icons.notifications_off_rounded,
+            tint: context.pal.warn,
+            text: 'Notifications from FluidLink are off on $name, so it can’t be stopped there. Open FluidLink on it and tap Turn on.',
+          ),
+        ],
+        const SizedBox(height: 16),
+        Btn.p('Stop ringing', big: true, onTap: () => Navigator.of(context).pop()),
+      ],
+    );
   }
 }
 

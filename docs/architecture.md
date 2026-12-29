@@ -11,7 +11,7 @@ parts are Kotlin in `android/app/src/main/kotlin/`.
 | `lib/core/lock.dart` | The PIN or password (Argon2id), when FluidLink locks, and the check before risky actions. |
 | `lib/core/guide.dart` | The one source of the "Connect away from home" guide; `dart run tool/guide.dart` writes [remote-access.md](remote-access.md) from it. |
 | `lib/core/host.dart` | What this device shares: files, photos, notifications, texts, clipboard, ring, links, media, with the per-device permissions checked on every request. |
-| `lib/core/native.dart` | The channel to Android (`Bridge.kt`): MediaStore, notification listener, SMS, clipboard, ringtone, media sessions, the connection service. |
+| `lib/core/native.dart` | The channel to Android (`Bridge.kt`): MediaStore, notification listener, SMS, clipboard, media sessions, the connection service. Ringing and its notification with Stop are in `Ringer.kt`. |
 | `lib/core/discovery.dart`, `client.dart` | UDP discovery on port 47830; the pinned-certificate HTTPS client and the pairing code. |
 | `lib/core/updates.dart`, `pgp.dart` | In-app updates and the check of `SHA256SUMS.asc` against the release key (Ed25519). |
 | `lib/core/screen_host.dart` | The phone's side of screen sharing without developer options. |

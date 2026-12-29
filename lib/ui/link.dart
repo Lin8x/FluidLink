@@ -9,6 +9,7 @@ import '../app.dart';
 import '../core/discovery.dart';
 import '../core/engine.dart';
 import '../core/firewall.dart';
+import '../core/native.dart';
 import '../core/store.dart';
 import '../core/util.dart';
 import 'firewall_card.dart';
@@ -198,9 +199,28 @@ class _ApprovePageState extends State<ApprovePage> {
 }
 
 /// "Connected", then the PIN when there isn't one yet.
-class LinkedPage extends StatelessWidget {
+class LinkedPage extends StatefulWidget {
   final String name;
   const LinkedPage({super.key, required this.name});
+  @override
+  State<LinkedPage> createState() => _LinkedPageState();
+}
+
+class _LinkedPageState extends State<LinkedPage> {
+  @override
+  void initState() {
+    super.initState();
+    // Android's own question, once there is something to notify about: the connection, and a
+    // way to stop the phone when the other device rings it.
+    if (Native.on) unawaited(_askToNotify());
+  }
+
+  Future<void> _askToNotify() async {
+    try {
+      if ((await Native.map('permissions'))['post'] == false) await Native.call('askPermission', {'which': 'post'});
+    } catch (_) {}
+  }
+
   @override
   Widget build(BuildContext context) => Watch(
     also: engine.lock,
@@ -208,7 +228,7 @@ class LinkedPage extends StatelessWidget {
       final pin = engine.lock.isSet;
       return DonePage(
         title: 'Connected',
-        text: 'This ${engine.kind} and $name are linked. They connect by themselves from now on.',
+        text: 'This ${engine.kind} and ${widget.name} are linked. They connect by themselves from now on.',
         main: pin ? Btn.p('Done', big: true, onTap: () => Navigator.of(context).popUntil((r) => r.isFirst)) : Btn.p('Next: choose a PIN', big: true, onTap: () => choosePin(context)),
         alt: pin ? null : Btn.t('Later', onTap: () => Navigator.of(context).popUntil((r) => r.isFirst)),
       );

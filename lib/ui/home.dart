@@ -508,13 +508,26 @@ class ThisPhoneCard extends StatefulWidget {
   State<ThisPhoneCard> createState() => _ThisPhoneCardState();
 }
 
-class _ThisPhoneCardState extends State<ThisPhoneCard> {
+class _ThisPhoneCardState extends State<ThisPhoneCard> with WidgetsBindingObserver {
   Map perms = {};
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _load();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  // Back from Android's settings, where something may have been switched on or off.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState s) {
+    if (s == AppLifecycleState.resumed) _load();
   }
 
   Future<void> _load() async {
@@ -571,6 +584,16 @@ class _ThisPhoneCardState extends State<ThisPhoneCard> {
                   await _load();
                 },
               ),
+            ),
+          ),
+        if (perms['post'] == false && computers.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Note(
+              icon: Icons.notifications_off_rounded,
+              tint: pal.warn,
+              text: 'Notifications from FluidLink are off, so you can’t stop the ringing here when a computer rings this phone.',
+              action: Btn('Turn on', small: true, onTap: () => Native.call('askPermission', {'which': 'post'}).then((_) => _load())),
             ),
           ),
         if (computers.isNotEmpty) ...[Sec('What your computers can use'), for (final c in computers) PermsCard(conn: c)],
@@ -683,7 +706,7 @@ class _PhoneSetupState extends State<_PhoneSetup> with WidgetsBindingObserver {
         row('files', Icons.folder_rounded, 'Files and photos', 'Lets your computer browse your storage and photos', 'files'),
         row('notifications', Icons.notifications_rounded, 'Notifications', 'Shows them on your computer and lets you reply', 'notifications'),
         row('sms', Icons.chat_rounded, 'Texts', 'Read and send SMS from your computer', 'sms'),
-        row('post', Icons.notifications_active_rounded, 'Status notification', 'Shows that FluidLink is connected, so Android keeps it running', 'post'),
+        row('post', Icons.notifications_active_rounded, 'Notifications from FluidLink', 'Shows that it is connected, and lets you stop the phone when a computer rings it', 'post'),
         row('battery', Icons.battery_saver_rounded, 'Run in the background', 'So your computer can reach the phone with the screen off', 'battery'),
         const SizedBox(height: 12),
         Btn.p('Done', onTap: () => Navigator.of(context).pop()),

@@ -18,11 +18,8 @@ import android.content.pm.PackageManager
 import android.database.ContentObserver
 import android.graphics.Bitmap
 import android.graphics.Canvas
-import android.media.AudioAttributes
 import android.media.AudioManager
 import android.media.MediaScannerConnection
-import android.media.Ringtone
-import android.media.RingtoneManager
 import android.media.session.MediaController
 import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
@@ -59,8 +56,6 @@ import java.util.concurrent.Executors
 class Bridge(private val app: Application, private val engine: FlutterEngine) : MethodChannel.MethodCallHandler {
     private val io = Executors.newFixedThreadPool(3)
     private val main = Handler(Looper.getMainLooper())
-    private var ringtone: Ringtone? = null
-    private var alarmVolume = -1
 
     fun attach() {
         // Android drops Wi-Fi broadcasts and multicast for apps without this lock, so without it
@@ -194,8 +189,8 @@ class Bridge(private val app: Application, private val engine: FlutterEngine) : 
                     result.success(null)
                 }
                 "ring" -> {
-                    ring(call.argument<Boolean>("on") ?: true)
-                    result.success(null)
+                    val seen = if (call.argument<Boolean>("on") ?: true) Ringer.start(app, call.argument<String>("name") ?: "Your computer") else { Ringer.stop(app); true }
+                    result.success(mapOf("notice" to seen))
                 }
                 "openUrl" -> {
                     openUrl(call.argument<String>("url") ?: "")
@@ -312,7 +307,7 @@ class Bridge(private val app: Application, private val engine: FlutterEngine) : 
         "files" to filesAllowed(),
         "notifications" to notifAccess(),
         "sms" to (granted(Manifest.permission.READ_SMS) && granted(Manifest.permission.SEND_SMS)),
-        "post" to (Build.VERSION.SDK_INT < 33 || granted(Manifest.permission.POST_NOTIFICATIONS)),
+        "post" to Ringer.allowed(app),
         "battery" to (app.getSystemService(PowerManager::class.java)?.isIgnoringBatteryOptimizations(app.packageName) == true),
     )
 
@@ -337,13 +332,31 @@ class Bridge(private val app: Application, private val engine: FlutterEngine) : 
                 result.success(null)
             }
             "sms" -> request(a, arrayOf(Manifest.permission.READ_SMS, Manifest.permission.SEND_SMS, Manifest.permission.RECEIVE_SMS, Manifest.permission.READ_CONTACTS), result)
-            "post" -> if (Build.VERSION.SDK_INT >= 33) request(a, arrayOf(Manifest.permission.POST_NOTIFICATIONS), result) else result.success(null)
+            "post" -> askPost(a, result)
             "battery" -> {
                 startSettings(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:${app.packageName}")))
                 result.success(null)
             }
             else -> result.success(null)
         }
+    }
+
+    /** Android's question. After two times No it isn't shown any more: then its settings page. */
+    private fun askPost(a: Activity?, result: MethodChannel.Result) {
+        val settings = { startSettings(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, app.packageName)) }
+        if (Ringer.allowed(app) || a == null) return result.success(null)
+        if (Build.VERSION.SDK_INT < 33 || granted(Manifest.permission.POST_NOTIFICATIONS)) {
+            settings()
+            return result.success(null)
+        }
+        val asked = android.os.SystemClock.elapsedRealtime()
+        pendingPermission = {
+            // Answered faster than a person can: Android didn't show the question.
+            val hidden = !granted(Manifest.permission.POST_NOTIFICATIONS) && android.os.SystemClock.elapsedRealtime() - asked < 400
+            if (hidden && !a.shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)) settings()
+            result.success(null)
+        }
+        a.requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 47)
     }
 
     private fun request(a: Activity?, perms: Array<String>, result: MethodChannel.Result) {
@@ -550,27 +563,6 @@ class Bridge(private val app: Application, private val engine: FlutterEngine) : 
 
     private fun setClip(text: String) {
         app.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("FluidLink", text))
-    }
-
-    private fun ring(on: Boolean) {
-        val am = app.getSystemService(AudioManager::class.java)
-        ringtone?.stop()
-        ringtone = null
-        if (!on) {
-            if (alarmVolume >= 0) am.setStreamVolume(AudioManager.STREAM_ALARM, alarmVolume, 0)
-            alarmVolume = -1
-            return
-        }
-        if (alarmVolume < 0) alarmVolume = am.getStreamVolume(AudioManager.STREAM_ALARM)
-        am.setStreamVolume(AudioManager.STREAM_ALARM, am.getStreamMaxVolume(AudioManager.STREAM_ALARM), 0)
-        val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE) ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
-        ringtone = RingtoneManager.getRingtone(app, uri)?.apply {
-            audioAttributes = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
-            if (Build.VERSION.SDK_INT >= 28) isLooping = true
-            play()
-        }
-        // Stops by itself after a minute.
-        main.postDelayed({ if (ringtone != null) ring(false) }, 60_000)
     }
 
     private fun openUrl(url: String) {

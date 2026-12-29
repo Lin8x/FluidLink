@@ -79,6 +79,8 @@ class Host {
         events.add('battery', e);
       case 'screen':
         screen.onNative(e);
+      case 'ring':
+        ringStopped();
       case 'sendClip':
         onSendClip?.call(e);
     }
@@ -253,8 +255,9 @@ class Host {
     // Tools
     s.route('POST', '/v1/ring', (r) async {
       _need(r, 'tools');
-      await ring((await r.json())['on'] != false);
-      return JsonRes({'ringing': _ringing});
+      final me = peerOf(r);
+      final notice = await ring((await r.json())['on'] != false, by: me);
+      return JsonRes({'ringing': _ringing, 'notice': notice});
     });
     s.route('POST', '/v1/open', (r) async {
       _need(r, 'tools');
@@ -489,15 +492,27 @@ class Host {
     return _clip;
   }
 
-  Future<void> ring(bool on) async {
+  /// For tests: no sound.
+  bool mute = false;
+
+  /// The linked device that rings this one now.
+  String? _ringBy;
+
+  /// Rings this device for the linked device [by]. False when Android hides the notification
+  /// that says so and stops it.
+  Future<bool> ring(bool on, {String? by}) async {
+    final before = _ringBy;
+    // Someone else rings it now, or stopped it: the first one's window closes.
+    if (_ringing && before != null && before != by) events.add('ring', {'for': before, 'on': false});
     _ringing = on;
+    _ringBy = on ? by : null;
     if (Platform.isAndroid) {
-      await Native.call('ring', {'on': on});
-      return;
+      final m = await Native.map('ring', {'on': on, 'name': store.peers[by]?.name ?? 'Your computer'});
+      return m['notice'] != false;
     }
     _ringProc?.kill();
     _ringProc = null;
-    if (!on) return;
+    if (!on || mute) return true;
     // Computers: the system's alert sound, a few times.
     try {
       if (Platform.isMacOS) {
@@ -512,6 +527,15 @@ class Host {
       }
       unawaited(_ringProc?.exitCode.then((_) => _ringing = false));
     } catch (_) {}
+    return true;
+  }
+
+  /// Stopped on this device, or by itself after a minute.
+  void ringStopped() {
+    if (!_ringing) return;
+    _ringing = false;
+    events.add('ring', {'for': _ringBy, 'on': false});
+    _ringBy = null;
   }
 
   Future<void> openUrl(String url) async {

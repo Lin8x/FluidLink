@@ -127,6 +127,30 @@ void main() {
     await expectLater(c.get('/v1/fs/list', {'path': ''}), throwsA(isA<PeerError>().having((e) => e.status, 'status', 403)));
   });
 
+  test('stopping the ringing on the device tells the one that rang it, and only that one', () async {
+    await link();
+    final c = a.conns[b.me.id]!;
+    await waitFor(() => c.online);
+    b.host.mute = true;
+    final got = <Map>[];
+    final sub = c.changes.where((e) => e['type'] == 'ring').listen(got.add);
+    final r = await c.post('/v1/ring', {'on': true}) as Map;
+    expect(r['ringing'], isTrue);
+    expect(r['notice'], isTrue);
+    b.host.ringStopped();
+    await waitFor(() => got.isNotEmpty);
+    expect(got.single['on'], isFalse);
+    expect(got.single['for'], a.me.id);
+    b.host.ringStopped(); // already quiet
+    // Stopped from here: nothing to tell.
+    await c.post('/v1/ring', {'on': true});
+    expect((await c.post('/v1/ring', {'on': false}) as Map)['ringing'], isFalse);
+    b.host.ringStopped();
+    await Future.delayed(const Duration(milliseconds: 300));
+    expect(got, hasLength(1));
+    await sub.cancel();
+  });
+
   test('an unlinked or wrong key is refused, and unlinking cuts it off', () async {
     await link();
     final c = a.conns[b.me.id]!;

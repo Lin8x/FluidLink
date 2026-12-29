@@ -106,6 +106,25 @@ void main() {
     await waitFor(() => c.online, 'online');
     expect(c.can('screenShare'), isTrue);
 
+    // 0. Ringing it shows a notification that stops it, and the computer hears about that.
+    await sh('input keyevent 3');
+    await Future.delayed(const Duration(seconds: 2));
+    var stopped = false;
+    final ringSub = c.changes.where((e) => e['type'] == 'ring' && e['on'] == false).listen((_) => stopped = true);
+    final rang = await c.post('/v1/ring', {'on': true}) as Map;
+    expect(rang['notice'], isTrue);
+    await Future.delayed(const Duration(seconds: 1));
+    await shot('0-ringing');
+    await sh('cmd statusbar expand-notifications');
+    await Future.delayed(const Duration(seconds: 2));
+    await shot('0-ringing-shade');
+    await pressWhenThere(['Stop ringing', 'Tap to stop']);
+    await waitFor(() => stopped, 'the computer hears that the ringing stopped');
+    await ringSub.cancel();
+    await Future.delayed(const Duration(seconds: 1));
+    expect(await tree(), isNot(contains('is ringing this device')));
+    await sh('cmd statusbar collapse');
+
     PhoneShare? s;
     pc.onScreen = (_, e) => s?.onPhone(e);
     final video = BytesBuilder();
