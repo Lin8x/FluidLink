@@ -9,6 +9,9 @@ const copy = (l, v) => `<div class="copy"><span class="tx"><small>${l}</small><c
 const pick = (on, a, v, ic, t, s, tag = '') => `<button class="row pick" role="radio" aria-checked="${!!on}" data-a="${a}" data-v="${v}">${I(ic)}<span class="tx">${tag ? `<span class="tag">${tag}</span>` : ''}<b>${t}</b><small>${s}</small></span>${I(on ? 'radio_button_checked' : 'radio_button_unchecked')}</button>`;
 const row = (ic, t, s, a = '', v = '', end = '') => a ? `<button class="row" data-a="${a}" data-v="${v}">${I(ic)}<span class="tx"><b>${t}</b><small>${s}</small></span>${end || I('chevron_right')}</button>` : `<div class="row">${I(ic)}<span class="tx"><b>${t}</b><small>${s}</small></span>${end}</div>`;
 const tog = (k, t, s) => `<button class="row" role="switch" aria-checked="${!!S.set[k]}" data-a="tog" data-v="${k}"><span class="tx"><b>${t}</b><small>${s}</small></span><span class="sw"></span></button>`;
+/* What was typed lives only here, never in the saved state. */
+let V = {tok: '', addr: '', code: ''}, SHOW = false;
+const field = (l, k, {secret, hint = ''} = {}) => `<label class="fld"><small>${l}</small><span><input data-f="${k}" type="${secret && !SHOW ? 'password' : 'text'}" placeholder="${hint}" autocomplete="off" autocapitalize="off" spellcheck="false" data-1p-ignore data-lpignore="true">${secret ? `<button class="ib" type="button" data-a="eye" aria-label="${SHOW ? 'Hide' : 'Show'} what you typed" aria-pressed="${SHOW}">${I(SHOW ? 'visibility_off' : 'visibility')}</button>` : ''}${btn('Paste', 'paste', 's', k, 'content_paste')}</span></label>`;
 const saveRow = (what, v) => `<div class="two">${btn('Copy', 'copysafe', 's', v, 'content_copy')}${btn('Save picture', 'shot', 's', what, 'image')}${btn('Save file', 'file', 's', what, 'save')}</div>`;
 const LINKTEXT = 'fluidlink://pair?h=192.168.1.24&p=47830&c=4821-7730';
 const wait = t => `<p class="mut" role="status">${I('progress_activity', 'spin')} ${t}</p>`;
@@ -25,7 +28,7 @@ const GUIDES = {
   manual: {n: 'Cloudflare, by hand', s: [
     {t: 'Protect your Cloudflare account', x: 'Turn on a passkey or security key. Whoever controls this account controls your connection.', open: ['My Profile › Authentication', 'Add a passkey'], self: 1},
     {t: 'Make a tunnel', x: 'In Cloudflare, open Networks, then Tunnels. Create one with this name.', c: [['Name', 'fluidlink']], open: ['Networks › Tunnels', 'Create a tunnel']},
-    {t: 'Connect Studio PC to it', x: 'Copy the long code Cloudflare shows, then paste it here.', open: ['Tunnel: fluidlink', 'Copy code'], paste: 'Tunnel code', ok: 'Studio PC is connected to the tunnel', bad: ['That code isn’t complete. Copy it again in Cloudflare.', 'Paste it again']},
+    {t: 'Connect Studio PC to it', x: 'Copy the long code Cloudflare shows, then type or paste it here.', open: ['Tunnel: fluidlink', 'Copy code'], paste: 'Tunnel code', ok: 'Studio PC is connected to the tunnel', bad: ['That code isn’t complete. Copy it again in Cloudflare.', 'Paste it again']},
     {t: 'Give it an address', x: 'Add a public address to the tunnel with these values.', c: [['Address', HOST], ['Type', 'HTTP'], ['Goes to', 'localhost:47831']], open: ['Tunnel: fluidlink › Addresses', 'Add an address'], ok: 'The address reaches Studio PC', bad: ['The address goes to port 47830. It should be 47831.', 'Copy the right value']},
     {t: 'Ask for a device pass', x: 'Add this address to Client Certificates, so Cloudflare asks each device for its own pass.', c: [['Address', HOST]], open: ['SSL/TLS › Client Certificates', 'Edit hosts'], ok: 'Cloudflare asks for a pass', bad: ['Cloudflare isn’t asking for a pass at this address yet.', 'Open the page again']},
     {t: 'Block everyone else', x: 'Create a rule that blocks strangers before they reach Studio PC.', c: [['Rule', RULE], ['Action', 'Block']], open: ['Security › Rules', 'Create rule'], ok: 'Strangers are blocked', bad: ['A device without a pass still gets through. The rule may be off.', 'Open the rule']},
@@ -39,7 +42,7 @@ const GUIDES = {
     {t: 'Check the address', x: 'This is where your devices will look when you’re out.', c: [['Address', 'https://link.' + DOMAIN]], ok: 'The address reaches Studio PC', bad: ['The address opens a different computer.', 'Change the address']}]},
   other: {n: 'Another tunnel', s: [
     {t: 'Start your tunnel', x: 'Point Tailscale Funnel, ngrok or a similar tunnel at this address on Studio PC.', c: [['Goes to', 'http://localhost:47831']], self: 1},
-    {t: 'Paste its web address', x: 'It starts with https:// and your tunnel program shows it.', paste: 'Web address', val: 'https://studio-pc.tunnel.example', ok: 'The address reaches Studio PC', bad: ['That address answers, but it isn’t Studio PC.', 'Paste a different address']}]},
+    {t: 'Enter its web address', x: 'It starts with https:// and your tunnel program shows it.', paste: 'Web address', val: 'https://studio-pc.tunnel.example', ok: 'The address reaches Studio PC', bad: ['That address answers, but it isn’t Studio PC.', 'Paste a different address']}]},
   proxy: {n: 'Your own domain', s: [
     {t: 'This opens your home network', x: 'It needs an open port on your router, and people can see your home’s internet address. Cloudflare avoids both.', warn: 1, self: 1},
     {t: 'Open port 443 on your router', x: 'Send it to the computer that runs your web server.', c: [['Port', '443'], ['Send to', '192.168.1.24']], ok: 'Port 443 is open', bad: ['Port 443 is still closed from outside.', 'Show me how']},
@@ -65,12 +68,12 @@ const TROUBLE = [
 let S;
 const fresh = () => ({
   loc: 'home', fail: false, cur: 'desk', view: 'desk', linked: [], older: false, share: {}, pair: null, qr: '', tvcode: false, set: {strict: true, nopub: false, lock: '5'},
-  pin: {}, words: false, away: {on: false, g: 'cf', i: 0, chk: '', prog: 'Pangolin', token: false, made: 0, cf: 'token', extra: false}, test: 0, me: null, web: null, toast: null,
+  pin: {}, words: false, away: {on: false, g: 'cf', i: 0, chk: '', prog: 'Pangolin', made: 0, cf: 'token'}, test: 0, me: null, web: null, toast: null,
   d: {desk: ['home'], phone: ['home'], tv: ['home']}, tmp: {desk: {}, phone: {}, tv: {}},
 });
 function scenario(k) {
   const loc = k === 'lap' ? 'away' : 'home';
-  S = fresh(); S.loc = loc;
+  S = fresh(); S.loc = loc; V = {tok: '', addr: '', code: ''}; SHOW = false;
   if (k !== 'fresh') { S.linked = ['phone', 'desk']; S.pin = {desk: 1, phone: 1}; S.words = true; }
   if (k === 'tv') { S.view = 'tv'; S.cur = 'tv'; }
   if (k === 'remote' || k === 'lap') S.away.on = 'cf';
@@ -131,7 +134,7 @@ function linkPage(D) {
   const near = (D === 'desk' ? ['phone'] : S.loc === 'away' ? ['lap'] : S.view === 'tv' ? ['desk', 'tv'] : ['desk']).filter(x => !S.linked.includes(x));
   const nearL = near.length ? `<h3>Or choose one nearby</h3><div class="list">${near.map(x => row(ICON[x], NAME[x], 'FluidLink is open on it', 'scanhit', x)).join('')}</div>` : '';
   const more = `<details><summary>More options</summary><div class="list">${m !== 'scan' && D === 'phone' ? row('qr_code_scanner', 'Scan a code', 'With this phone’s camera', 'lm', 'scan') : ''}${m !== 'show' ? row('qr_code_2', 'Show a code', 'The other device scans it', 'lm', 'show') : ''}${m !== 'type' ? row('keyboard', 'Type an address and code', 'When there’s no camera', 'lm', 'type') : ''}</div></details>`;
-  if (m === 'type') return step({bar, n: 1, of: 3, t: 'Type what the other device shows', x: 'On it, choose Link a device, then Show a code.', b: `${copy('Address (sample)', '192.168.1.24')}${copy('Code (sample)', '4821-7730')}${more}`, main: btn('Continue', 'scanhit', 'p', near[0] || '')});
+  if (m === 'type') return step({bar, n: 1, of: 3, t: 'Type what the other device shows', x: 'On it, choose Link a device, then Show a code.', b: `${field('Address', 'addr', {hint: '192.168.1.24'})}${field('Code', 'code', {hint: '4821-7730'})}${more}`, main: btn('Continue', 'typed', 'p', near[0] || '')});
   if (m === 'scan') {
     const seen = S.qr && S.qr !== D ? S.qr : '';
     if (T.cam) return step({bar, n: 1, of: 3, t: 'Point the camera at the code', b: `<div class="cam">${seen ? `<div class="qr">${qr()}</div>` : `<div><b>No code in view yet</b><br><small>On your computer, choose Link a device, then tap Show the code.</small></div>`}</div>${seen ? wait('Found ' + NAME[seen]) : ''}${nearL}${more}`});
@@ -165,6 +168,7 @@ function awayPage(D) {
 }
 function checkBox(ok, bad) {
   const c = S.away.chk;
+  if (c === 'short') return note('error', `<b>${GUIDES[S.away.g].s?.[S.away.i]?.val ? 'A web address starts with https://' : 'That’s too short. Copy the whole thing and try again.'}</b>${btn('Clear and try again', 'replace', 's')}`, 'err');
   return c === 'run' ? wait('Checking…') : c === 'ok' ? note('check_circle', `<b>${ok}</b>`, 'ok') : c === 'bad' ? note('error', `<b>${bad[0]}</b>${btn(bad[1], 'fixchk', 's')}`, 'err') : '';
 }
 function guidePage() {
@@ -172,10 +176,12 @@ function guidePage() {
   if (A.i >= G.s.length) return testStep(bar, n);
   const s = G.s[A.i], c = A.chk, conf = CONF[A.prog];
   const b = `${s.warn ? note('warning', 'Most people don’t need this. Strangers will be able to knock on your router, although FluidLink won’t answer them.', 'warn') : ''}${s.open ? drawing(s.open) + btn('Open the page', 'web', '', s.open.join('|'), 'open_in_new') : ''}${s.prog ? `<div class="chips">${Object.keys(CONF).map(k => `<button aria-pressed="${A.prog === k}" data-a="prog" data-v="${k}">${k}</button>`).join('')}</div>` : ''}${s.conf ? copy(...conf) : ''}${(s.c || []).map(x => copy(...x)).join('')}${s.paste ? pasteBox(s.paste, s.val) : ''}${s.ok ? checkBox(s.ok, s.bad) : ''}${G.more && !A.i ? `<p class="mut">${G.more}</p>` : ''}`;
-  const main = s.self ? btn(s.warn ? 'I understand, continue' : s.prog ? 'Continue' : 'I’ve done this', 'next', 'p') : c === 'ok' ? btn('Continue', 'next', 'p') : `<button class="btn p" data-a="check" ${c === 'run' || (s.paste && !A.token) ? 'disabled' : ''}>Check</button>`;
+  const main = s.self ? btn(s.warn ? 'I understand, continue' : s.prog ? 'Continue' : 'I’ve done this', 'next', 'p') : c === 'ok' ? btn('Continue', 'next', 'p') : `<button class="btn p" data-a="check" ${s.paste ? 'data-need' : ''} ${c === 'run' ? 'disabled data-run' : ''}>Check</button>`;
   return step({bar, n: A.i + 1, of: n, t: s.t, x: s.x, b, main, alt: s.warn ? btn('Use Cloudflare instead', 'usecf', 't') : ''});
 }
-const pasteBox = (l, val) => S.away.token ? `<div class="copy"><span class="tx"><small>${l}</small><b>${val ? esc(val) : 'Saved'}</b></span>${btn('Replace', 'replace', 's')}</div>` : `<div class="copy"><span class="tx"><small>${l}</small><span class="mut">Nothing pasted yet</span></span>${btn('Paste', 'paste', 's', '', 'content_paste')}</div>`;
+/* A hidden value shows as dots with an eye button. Once it passes its check, only "Saved · Replace" is left. */
+const pasteBox = (l, val) => S.away.chk === 'ok' ? `<div class="copy"><span class="tx"><small>${l}</small><b>${val ? esc(V.tok) : 'Saved'}</b></span>${btn('Replace', 'replace', 's')}</div>` : field(l, 'tok', {secret: !val, hint: val ? 'https://…' : 'Type or paste it here'});
+const okTok = () => V.tok.trim().length >= (GUIDES[S.away.g].s?.[S.away.i]?.val ? 1 : 8);
 const CHANGES = [['A tunnel named “fluidlink”', 'So Studio PC can be reached without opening your router'], ['The address ' + HOST, 'Where your devices look when you’re out'], ['A pass for each linked device', 'So Cloudflare knows your devices'], ['A rule that blocks everyone else', 'Only for this address'], ['Safety settings for this address', 'Modern encryption, nothing stored, a limit on sign-in tries']];
 const NEED = [['Cloudflare Tunnel', 'Edit'], ['DNS', 'Edit'], ['SSL and Certificates', 'Edit'], ['Zone WAF', 'Edit'], ['Zone Settings', 'Edit'], ['Zone', 'Read']];
 function cfPage() {
@@ -183,7 +189,7 @@ function cfPage() {
   if (A.i === 0) return step({bar, n: 1, of, t: 'Protect your Cloudflare account', x: 'Turn on a passkey or security key there. Whoever controls that account controls your connection.', b: `${drawing(['My Profile › Authentication', 'Add a passkey'])}${btn('Open the page', 'web', '', 'My Profile › Authentication|Add a passkey', 'open_in_new')}<p class="mut">FluidLink can’t see this setting, so it takes your word for it.</p>`, main: btn('I’ve done this', 'next', 'p')});
   if (A.i === 1) return step({bar, n: 2, of, t: 'Create a setup token', x: 'It lets FluidLink set things up for you, and you delete it at the end. The page opens already filled in.', b: `${drawing(['API Tokens › Create', 'Create Token'])}${btn('Open the page', 'web', '', 'API Tokens › Create|Create Token', 'open_in_new')}<details><summary>What it allows</summary><div class="list">${NEED.map(([a, b]) => row('check', a, b)).join('')}</div></details>`, main: `<button class="btn p" data-a="next" ${S.copied ? '' : 'disabled'}>I copied the token</button>`, alt: `<p class="mut mid">${S.copied ? 'Token copied' : 'Open the page to create it first'}</p>`});
   if (A.i === 2) {
-    if (A.cf === 'token') return step({bar, n: 3, of, t: 'Paste the setup token', x: 'It’s kept hidden, and deleted from FluidLink when setup ends.', b: `${pasteBox('Setup token')}${checkBox('The token works', ['The token can’t change DNS. Add “DNS: Edit” to it.', 'Open the token page'])}`, main: A.chk === 'ok' ? btn('Continue', 'cfs', 'p', 'domain') : `<button class="btn p" data-a="check" ${!A.token || A.chk === 'run' ? 'disabled' : ''}>Check the token</button>`});
+    if (A.cf === 'token') return step({bar, n: 3, of, t: 'Enter the setup token', x: 'Type or paste it. It’s kept hidden, and deleted from FluidLink when setup ends.', b: `${pasteBox('Setup token')}${checkBox('The token works', ['The token can’t change DNS. Add “DNS: Edit” to it.', 'Open the token page'])}`, main: A.chk === 'ok' ? btn('Continue', 'cfs', 'p', 'domain') : `<button class="btn p" data-a="check" data-need ${A.chk === 'run' ? 'disabled data-run' : ''}>Check the token</button>`});
     if (A.cf === 'domain') return step({bar, n: 3, of, t: 'Choose your domain name', x: 'FluidLink found these in your account. Your website and email there won’t change.', b: `<div role="radiogroup" style="display:grid;gap:10px">${pick(A.dom !== 2, 'dom', 1, 'language', DOMAIN, 'Devices will use ' + HOST)}${pick(A.dom === 2, 'dom', 2, 'language', 'marlowphotos.example', 'Has a website on it')}</div>`, main: btn('Continue', 'cfs', 'p', 'list')});
     const run = A.cf === 'run', all = A.made >= CHANGES.length;
     const dom = A.dom === 2 ? 'marlowphotos.example' : DOMAIN;
@@ -232,21 +238,24 @@ function overlay(D) {
 
 /* ---------- drawing ---------- */
 let last = {};
+const needs = () => document.querySelectorAll('[data-need]').forEach(b => { b.disabled = b.hasAttribute('data-run') || !V.tok.trim(); });
 function draw() {
   for (const D of ['phone', 'desk', 'tv']) {
     const el = $('#' + D), html = (D === 'phone' ? `<div class="sb"><span>9:41</span><span>${I(S.loc === 'home' ? 'wifi' : 'signal_cellular_alt')}${I('battery_5_bar')}</span></div>` : '') + PAGES[top(D)](D) + overlay(D) + (S.toast && S.toast.D === D ? `<div class="toast" role="status">${esc(S.toast.m)}</div>` : '');
     if (last[D] === html) continue;
-    const y = el.querySelector('.body')?.scrollTop, h = el.querySelector('h2')?.textContent, f = el.contains(document.activeElement) && document.activeElement, k = f && [f.dataset.a, f.dataset.v], open = [...el.querySelectorAll('details')].map(d => d.open);
+    const ff = document.activeElement?.dataset?.f, inEl = el.contains(document.activeElement), y = el.querySelector('.body')?.scrollTop, h = el.querySelector('h2')?.textContent, f = el.contains(document.activeElement) && document.activeElement, k = f && [f.dataset.a, f.dataset.v], open = [...el.querySelectorAll('details')].map(d => d.open);
     el.innerHTML = html; last[D] = html;
     const same = h === el.querySelector('h2')?.textContent;
     if (same) { const b = el.querySelector('.body'); if (b) b.scrollTop = y; el.querySelectorAll('details').forEach((d, i) => { if (open[i]) d.open = true; }); }
-    if (f) { const o = el.querySelector('.over'); const t = !o && same && [...el.querySelectorAll('[data-a]')].find(e => e.dataset.a === k[0] && e.dataset.v === k[1] && !e.disabled) || o && [...o.querySelectorAll('[data-a]')].find(e => e.dataset.a === k[0] && e.dataset.v === k[1]) || (o || el).querySelector('h2') || el.querySelector('button'); t?.focus({preventScroll: true}); }
+    if (ff && inEl && el.querySelector(`[data-f="${ff}"]`)) { const n = el.querySelector(`[data-f="${ff}"]`); n.value = V[ff]; n.focus({preventScroll: true}); n.setSelectionRange(V[ff].length, V[ff].length); } else if (f) { const o = el.querySelector('.over'); const t = !o && same && [...el.querySelectorAll('[data-a]')].find(e => e.dataset.a === k[0] && e.dataset.v === k[1] && !e.disabled) || o && [...o.querySelectorAll('[data-a]')].find(e => e.dataset.a === k[0] && e.dataset.v === k[1]) || (o || el).querySelector('h2') || el.querySelector('button'); t?.focus({preventScroll: true}); }
   }
+  document.querySelectorAll('[data-f]').forEach(e => { if (e.value !== V[e.dataset.f]) e.value = V[e.dataset.f]; });
+  needs();
   const vis = S.view === 'tv' ? ['phone', 'tv'] : ['phone', 'desk'];
   if (!vis.includes(S.cur)) S.cur = vis[1];
   document.querySelectorAll('.dev').forEach(e => { e.hidden = !vis.includes(e.dataset.dev); e.classList.toggle('cur', e.dataset.dev === S.cur); });
-  const needs = D => S.pair && S.pair.approver === D && S.pair.st !== 'done' || D === 'phone' && S.tvcode && !mine(D);
-  $('#tabs').innerHTML = vis.map(D => `<button data-a="cur" data-v="${D}" aria-pressed="${S.cur === D}">${{phone: 'Phone', desk: 'Computer', tv: 'TV'}[D]}${needs(D) && S.cur !== D ? '<span class="dot n" title="Needs you"></span>' : ''}</button>`).join('');
+  const wants = D => S.pair && S.pair.approver === D && S.pair.st !== 'done' || D === 'phone' && S.tvcode && !mine(D);
+  $('#tabs').innerHTML = vis.map(D => `<button data-a="cur" data-v="${D}" aria-pressed="${S.cur === D}">${{phone: 'Phone', desk: 'Computer', tv: 'TV'}[D]}${wants(D) && S.cur !== D ? '<span class="dot n" title="Needs you"></span>' : ''}</button>`).join('');
 }
 
 /* ---------- actions ---------- */
@@ -255,7 +264,7 @@ function startPair(joiner, approver) {
   S.pair = {joiner, approver, st: 'code', share: joiner === 'tv' ? 'show' : 'all', ack: []}; S.tvcode = false;
   for (const D of [joiner, approver]) if (S.d[D]) S.d[D] = ['home', 'link'];
 }
-const resetAway = () => Object.assign(S.away, {i: 0, chk: '', token: false, made: 0, cf: 'token'});
+const resetAway = () => Object.assign(S.away, {i: 0, chk: '', made: 0, cf: 'token'}, V.tok = '', SHOW = false);
 const DO = {
   linkdone(D) {
     const p = S.pair; p.st = 'done'; S.qr = '';
@@ -279,7 +288,7 @@ const A = {
       if (W.stage === 'method') { if (!W.on) { W.stage = ''; return; } }
       else if (W.cf === 'del') { W.cf = 'run'; return; }
       else if (W.g === 'cf' && W.i === 2 && W.cf !== 'token' && W.cf !== 'run') { W.cf = W.cf === 'list' ? 'domain' : 'token'; return; }
-      else if (W.i > 0) { W.i--; W.chk = ''; return; }
+      else if (W.i > 0) { W.i--; W.chk = ''; V.tok = ''; SHOW = false; return; }
       else { W.stage = 'method'; return; }
     }
     if (p === 'link' && S.qr === D) S.qr = '';
@@ -328,11 +337,16 @@ const A = {
   prog(D, v) { S.away.prog = v; },
   web(D, v) { const [w, h] = v.split('|'); S.web = {D, w, h}; },
   webok(D) { const h = S.web.h; S.web = null; if (h === 'Create Token') S.copied = 1; toast(D, /Create Token|Copy code/.test(h) ? 'Copied. Back in FluidLink.' : 'Done. Back in FluidLink.'); },
-  paste() { S.away.token = true; S.away.chk = ''; },
-  replace() { S.away.token = false; S.away.chk = ''; },
-  check() { S.away.chk = 'run'; const bad = useFail(); later(1100, () => { S.away.chk = bad ? 'bad' : 'ok'; }); },
+  eye() { SHOW = !SHOW; },
+  paste(D, k) { V[k] = {tok: GUIDES[S.away.g].s?.[S.away.i]?.val || 'sample-token-made-up-for-this-mockup', addr: '192.168.1.24', code: '4821-7730'}[k]; if (k === 'tok') S.away.chk = ''; toast(D, 'Pasted a made-up sample'); },
+  typed(D, x) { if (!V.addr.trim() || V.code.replace(/\D/g, '').length !== 8) return toast(D, V.addr.trim() ? 'The code has 8 digits' : 'Type the address first'); V.addr = V.code = ''; A.scanhit(D, x); },
+  replace() { V.tok = ''; SHOW = false; S.away.chk = ''; },
+  check() {
+    const g = GUIDES[S.away.g].s?.[S.away.i], typed = S.away.g === 'cf' || g?.paste;
+    if (typed && (g?.val ? !/^https:\/\/\S+\.\S+/.test(V.tok.trim()) : !okTok())) { S.away.chk = 'short'; return; }
+    SHOW = false; S.away.chk = 'run'; const bad = useFail(); later(1100, () => { S.away.chk = bad ? 'bad' : 'ok'; }); },
   fixchk(D) { A.check(); },
-  next(D) { const W = S.away; W.i++; W.chk = ''; W.token = false; const n = W.g === 'cf' ? 3 : GUIDES[W.g].s.length; if (W.g === 'cf' && W.i === 2) { W.cf = 'token'; W.made = 0; } if (W.i === n) { if (W.cf === 'del') W.cf = 'run'; runTest(); } },
+  next(D) { const W = S.away; W.i++; W.chk = ''; V.tok = ''; SHOW = false; const n = W.g === 'cf' ? 3 : GUIDES[W.g].s.length; if (W.g === 'cf' && W.i === 2) { W.cf = 'token'; W.made = 0; } if (W.i === n) { if (W.cf === 'del') W.cf = 'run'; runTest(); } },
   cfs(D, v) { S.away.cf = v; },
   dom(D, v) { S.away.dom = +v; },
   cfrun() { const W = S.away; W.cf = 'run'; W.made = 0; const f = () => { W.made++; if (W.made < CHANGES.length) later(650, f); }; later(650, f); },
@@ -359,8 +373,14 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('keydown', e => {
   const D = e.target.closest?.('.scr')?.id; if (!D) return;
-  if (e.key === 'Escape') { if (S.me) S.me = null; else if (S.web) S.web = null; else A.back(D); draw(); }
+  if (e.key === 'Enter' && e.target.dataset.f) { e.preventDefault(); e.target.closest('.scr').querySelector('.foot .btn.p:not([disabled])')?.click(); }
+  else if (e.key === 'Escape') { if (S.me) S.me = null; else if (S.web) S.web = null; else A.back(D); draw(); }
   else if ((top(D) === 'pin' || S.me?.fp) && /^\d$|^Backspace$/.test(e.key)) { A.key(D, e.key === 'Backspace' ? 'x' : e.key); draw(); }
+});
+document.addEventListener('input', e => {
+  const k = e.target.dataset.f; if (!k) return;
+  V[k] = e.target.value;
+  if (k === 'tok' && S.away.chk) { S.away.chk = ''; draw(); } else { document.querySelectorAll(`[data-f="${k}"]`).forEach(o => { if (o !== e.target) o.value = V[k]; }); needs(); }
 });
 document.addEventListener('change', e => {
   const t = e.target;

@@ -100,3 +100,5 @@ details>div{display:grid;gap:10px}
 .row>.i.ok:first-child{color:var(--ok)}.row>.i.err:first-child{color:var(--err)}
 p .i{vertical-align:-6px;margin-right:4px}
 .two{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.fld{display:grid;gap:6px}.fld>span{display:flex;align-items:center;gap:4px;background:var(--s1);border:2px solid var(--line);border-radius:14px;padding:4px 6px 4px 14px}
+.fld>span:focus-within{border-color:var(--p2)}.fld input{flex:1;width:0;min-height:44px;border:0;background:none;outline:0;font-size:16px}.fld input::placeholder{color:var(--mut)}
