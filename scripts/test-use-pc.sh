@@ -12,6 +12,8 @@ if [[ ${OS:-} == Windows_NT ]]; then
   flutter build windows --debug -t test/pc/use_pc.dart
   timeout 240 build/windows/x64/runner/Debug/fluidlink.exe || code=$?
   cat "$SHOTS/log.txt" || true
+  # The compiler's own reporting tool stays behind and would keep the job open for good.
+  taskkill //F //IM vctip.exe > /dev/null 2>&1 || true
 else
   flutter build linux --debug -t test/pc/use_pc.dart
   home=$(mktemp -d)
