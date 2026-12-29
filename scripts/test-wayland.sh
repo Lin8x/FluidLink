@@ -21,7 +21,7 @@ pipewire > out/pipewire.log 2>&1 &
 sleep 1
 wireplumber > out/wireplumber.log 2>&1 &
 sleep 2
-gst-launch-1.0 -q videotestsrc is-live=true pattern=ball ! video/x-raw,format=BGRx,width=1280,height=800,framerate=30/1 ! timeoverlay ! videoconvert ! video/x-raw,format=BGRx \
+gst-launch-1.0 -q videotestsrc is-live=true pattern=ball ! video/x-raw,format=BGRx,width=1280,height=800,framerate=30/1 \
   ! pipewiresink mode=provide stream-properties="props,media.class=Video/Source,node.name=fl-test" > out/gst.log 2>&1 &
 node=
 for _ in $(seq 20); do
