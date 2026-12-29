@@ -37,6 +37,6 @@ run git push origin "v$v"
 if [[ $dry == 0 ]] && command -v gh > /dev/null; then
   sleep 10
   id=$(gh run list -R Lin8x/FluidLink --workflow release.yml --branch "v$v" --limit 1 --json databaseId -q '.[0].databaseId' || true)
-  [[ -n "$id" ]] && gh run watch -R Lin8x/FluidLink "$id" --exit-status
+  [[ -n "$id" ]] && gh run watch -R Lin8x/FluidLink "$id" --exit-status --interval 60
 fi
 ./scripts/status.sh
