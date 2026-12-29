@@ -15,6 +15,11 @@ on:
       tag:
         description: "Tag to release, like v0.1.0. Leave empty to only build."
         required: false
+      mac_runner:
+        description: "Mac to build on. Use macos-26-intel when GitHub has no Apple silicon Mac free."
+        type: choice
+        options: [macos-latest, macos-26-intel]
+        default: macos-latest
 permissions:
   contents: read
 env:
@@ -91,7 +96,7 @@ jobs:
           if-no-files-found: error
 
   macos:
-    runs-on: macos-latest
+    runs-on: ${{ inputs.mac_runner || 'macos-latest' }}
     steps:
       - uses: actions/checkout@v4
         with:
