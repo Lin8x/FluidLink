@@ -201,7 +201,10 @@ class ScreenService : Service() {
 
     private fun startEncoder() {
         val s = socket ?: return
-        encoder?.stop()
+        // Quiet, but its surface stays until Android draws to the new one. Taken away earlier, a
+        // drawing can fail, and a screen that stands still isn't drawn again: no picture.
+        var old = encoder
+        old?.quiet()
         encoder = null
         val (sw, sh, dpi) = screen(this)
         width = sw
@@ -215,6 +218,7 @@ class ScreenService : Service() {
             try {
                 val e = Encoder(w, hh, ScreenShare.bitRate, ScreenShare.fps, s.outputStream) { h.post { gone(s) } }
                 encoder = e
+                e.start()
                 val d = display
                 if (d == null) {
                     display = projection!!.createVirtualDisplay("FluidLink", w, hh, dpi, DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, e.surface, null, h)
@@ -222,17 +226,36 @@ class ScreenService : Service() {
                     d.resize(w, hh, dpi)
                     d.surface = e.surface
                 }
-                e.start()
+                old?.stop()
+                nudge(e, 5)
                 return
             } catch (e: Exception) {
                 encoder?.stop()
                 encoder = null
+                if (old != null) {
+                    // Perhaps this phone has only one encoder: without the old one, then.
+                    display?.surface = null
+                    old.stop()
+                    old = null
+                    continue
+                }
                 Log.w(TAG, "encoder ${w}x$hh", e)
                 // Without a display the capture itself is gone; a smaller picture won't help.
                 if (e is SecurityException || limit <= 640) return finish("failed")
                 limit = limit * 2 / 3
             }
         }
+    }
+
+    /** No picture yet: connecting the display again makes Android draw the screen once more. */
+    private fun nudge(e: Encoder, times: Int) {
+        h.postDelayed({
+            if (done || encoder !== e || e.pictures || times == 0) return@postDelayed
+            Log.d(TAG, "no picture yet, asking again")
+            display?.surface = null
+            display?.surface = e.surface
+            nudge(e, times - 1)
+        }, 400)
     }
 
     fun finish(why: String) {
@@ -290,6 +313,10 @@ private class Encoder(w: Int, h: Int, rate: Int, fps: Int, private val out: Outp
     private val codec = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
     val surface: Surface
     @Volatile private var stopped = false
+
+    /** At least one picture came out. */
+    @Volatile var pictures = false
+        private set
     private var worker: Thread? = null
 
     init {
@@ -331,6 +358,7 @@ private class Encoder(w: Int, h: Int, rate: Int, fps: Int, private val out: Outp
                     b.get(buf, 0, info.size)
                 }
                 val n = info.size
+                if (n > 0 && info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG == 0) pictures = true
                 codec.releaseOutputBuffer(i, false)
                 // Waits while the network is slow; the encoder then skips frames instead of queueing them.
                 if (n > 0) out.write(buf, 0, n)
@@ -343,9 +371,14 @@ private class Encoder(w: Int, h: Int, rate: Int, fps: Int, private val out: Outp
         }
     }
 
-    fun stop() {
+    /** Nothing more is written; the surface can still be drawn to. */
+    fun quiet() {
         stopped = true
         if (Thread.currentThread() !== worker) worker?.join(1500)
+    }
+
+    fun stop() {
+        quiet()
         try {
             codec.stop()
         } catch (_: Exception) {}

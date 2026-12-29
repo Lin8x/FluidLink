@@ -250,6 +250,7 @@ void main() {
     await drag(.7, .17);
     await shot('10-apps');
     s.back();
+    await Future.delayed(const Duration(seconds: 3)); // or it would close what opens next
 
     // 4. Turning the phone starts the picture again at the new shape.
     Future<void> turn(int r) async {
@@ -265,6 +266,7 @@ void main() {
 
     await sh('am start -a android.settings.SETTINGS');
     await Future.delayed(const Duration(seconds: 2));
+    await waitFor(() async => (await front()).contains('settings'), 'the settings in front');
     var had = sizes;
     // Several times: Android sometimes announces a turn before the new size can be read.
     for (var i = 0; i < 4; i++) {
