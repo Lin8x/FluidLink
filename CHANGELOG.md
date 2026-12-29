@@ -1,6 +1,13 @@
 # Changelog
 
 Everything that changed in FluidLink, newest first.
+## 0.5.0 (2026-12-29)
+
+### Documentation
+- Bigger PIN entry and Unlink on each device
+
+### New
+- Bigger PIN entry, Unlink in plain sight, and one entry per device
 ## 0.4.0 (2026-12-29)
 
 ### Fixed
