@@ -2,8 +2,8 @@
   "name": "screen-sharing",
   "title": "Sharing and controlling the phone's screen without developer options",
   "artifact": "https://claude.ai/artifact/U5yxqXpPEcCHf9JjzfBb9B",
-  "status": "draft",
-  "approved": "",
+  "status": "approved",
+  "approved": "2026-12-29",
   "version": "0.2.0",
   "commit": "2e2336e",
   "sources": [
@@ -20,7 +20,8 @@
     "Viewing uses Android's screen capture (MediaProjection), control uses an accessibility service. Both are Android's own, with no adb.",
     "Android asks before every sharing session and stops it when the phone locks. An app can't skip that.",
     "The restricted setting step only shows when Android blocks the switch. It still has to be tried on GrapheneOS.",
-    "Phone apps in their own windows, and viewing a locked phone, still need developer options, so today's setup stays for those."
+    "Phone apps in their own windows, and viewing a locked phone, still need developer options, so today's setup stays for those.",
+    "Approved by Dan on 2026-12-29 (draft 1)."
   ],
   "superseded_by": null
 }
