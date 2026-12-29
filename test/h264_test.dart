@@ -37,7 +37,8 @@ void main() {
         final last = full.where((f) => f + 4 <= i).lastOrNull;
         if (seed == 1 && i % 997 != 0 || last == null) continue;
         final got = tail.replay;
-        expect(types(got).take(3), [7, 8, 5]);
+        // 12: the filler the video player needs before it starts.
+      expect(types(got).take(4), [12, 7, 8, 5]);
         final since = i - last;
         expect(got.sublist(got.length - since), video.sublist(last, i));
         expect(types(got).where((t) => t == 5), hasLength(1));
@@ -67,7 +68,8 @@ void main() {
     s.onVideo(Uint8List.sublistView(video, half));
     await Future.delayed(const Duration(milliseconds: 200));
     for (final got in [one, two, await join()]) {
-      expect(types(got).take(3), [7, 8, 5]);
+      // 12: the filler the video player needs before it starts.
+      expect(types(got).take(4), [12, 7, 8, 5]);
       expect(got.sublist(got.length - 1000), video.sublist(video.length - 1000));
     }
     s.closePlayer();
