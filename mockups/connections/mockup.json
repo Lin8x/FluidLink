@@ -2,11 +2,15 @@
   "name": "connections",
   "title": "Linking, connecting away from home, and security",
   "artifact": "https://claude.ai/artifact/NdGmaP9jrAUw4Jbk5ZewAA",
-  "status": "draft",
-  "approved": null,
-  "version": null,
-  "commit": null,
-  "sources": ["lib/ui/link.dart", "lib/ui/settings.dart", "lib/core/engine.dart"],
+  "status": "approved",
+  "approved": "2026-12-29",
+  "version": "0.1.3",
+  "commit": "a710f94",
+  "sources": [
+    "lib/ui/link.dart",
+    "lib/ui/settings.dart",
+    "lib/core/engine.dart"
+  ],
   "screens": [
     "Phone, computer and TV: link a device (scan, nearby, type, show a code), compare codes, choose what to share, approve, choose a PIN, recovery words",
     "Connect away from home: Cloudflare easy setup and by hand, VPN, self-hosted tunnel, other tunnel, own domain, home only; checks and errors per step",
@@ -18,7 +22,8 @@
     "Draft 3 (2026-12-28), asked by Dan: Save file, next to Copy and Save picture, keeps the words or code on the device.",
     "Draft 4 (2026-12-29), asked by Dan: a real text box for the setup token, hidden like a password, with a show button and Paste. Also used for the tunnel code, web address, and typing an address and code.",
     "FluidLink has no server, web page or command line, so those connection types are left out. A linked computer that stays on at home is the meeting point.",
-    "Cloudflare page names and token permissions must be checked in the live dashboard before building."
+    "Cloudflare page names and token permissions must be checked in the live dashboard before building.",
+    "Approved by Dan on 2026-12-29 (draft 4)."
   ],
   "superseded_by": null
 }
