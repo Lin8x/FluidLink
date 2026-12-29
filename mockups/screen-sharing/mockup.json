@@ -1,0 +1,26 @@
+{
+  "name": "screen-sharing",
+  "title": "Sharing and controlling the phone's screen without developer options",
+  "artifact": "https://claude.ai/artifact/U5yxqXpPEcCHf9JjzfBb9B",
+  "status": "draft",
+  "approved": "",
+  "version": "0.2.0",
+  "commit": "2e2336e",
+  "sources": [
+    "lib/ui/screen.dart",
+    "lib/mirror/manager.dart",
+    "lib/mirror/mirror_view.dart"
+  ],
+  "screens": [
+    "Computer: start, waiting for the phone, live (look only, and with control), stopped, apps in their own windows",
+    "Android phone: the request, Android's share prompt, turning on control, the restricted setting step, FluidLink's page for this computer"
+  ],
+  "notes": [
+    "Draft 1 (2026-12-29), asked by Dan: the developer options setup is too hard, and other apps don't need it. Not built yet.",
+    "Viewing uses Android's screen capture (MediaProjection), control uses an accessibility service. Both are Android's own, with no adb.",
+    "Android asks before every sharing session and stops it when the phone locks. An app can't skip that.",
+    "The restricted setting step only shows when Android blocks the switch. It still has to be tried on GrapheneOS.",
+    "Phone apps in their own windows, and viewing a locked phone, still need developer options, so today's setup stays for those."
+  ],
+  "superseded_by": null
+}
