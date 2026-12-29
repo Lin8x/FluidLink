@@ -234,9 +234,11 @@ void main() {
         ..waiting = false
         ..status = 'live';
       await look('look', 'You can look, but not click yet');
+      final player = t.state(find.byType(MirrorView));
       s.control = true;
       await look('control', 'Waiting for the first picture');
       expect(find.text('Turn on control'), findsNothing);
+      expect(t.state(find.byType(MirrorView)), same(player), reason: 'the video player must survive control being turned on');
       s
         ..status = 'ended'
         ..endedWhy = 'The phone locked, so sharing stopped';

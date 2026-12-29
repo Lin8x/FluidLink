@@ -10,6 +10,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import 'adb.dart';
+import 'h264.dart';
 
 /// The scrcpy server version bundled in `assets/scrcpy/scrcpy-server` (Apache-2.0,
 /// https://github.com/Genymobile/scrcpy). The version string must match exactly.
@@ -48,7 +49,7 @@ class MirrorSession extends ChangeNotifier {
   Process? _server;
   Socket? _video, _control;
   ServerSocket? _relay;
-  Socket? _player;
+  final _players = <Socket>{};
   int? _fwdPort;
   final _scid = Random.secure().nextInt(0x7fffffff);
   String status = 'starting'; // starting | live | ended | failed
@@ -73,7 +74,7 @@ class MirrorSession extends ChangeNotifier {
   /// Text the phone copied (sent from the phone's clipboard).
   void Function(String text)? onPhoneClipboard;
 
-  final _bytes = BytesBuilder(copy: false);
+  final _tail = H264Tail();
   int bytesIn = 0;
 
   MirrorSession({required this.serial, this.target = const MirrorTarget.screen(), this.maxSize = 1920, this.bitRate = 8000000, this.maxFps = 60, this.stayAwake = true, this.screenOff = false});
@@ -167,7 +168,7 @@ class MirrorSession extends ChangeNotifier {
         }
         _video = s;
         // The dummy byte, then any video already sent.
-        if (d.length > 1) _bytes.add(d.sublist(1));
+        if (d.length > 1) _tail.add(d.sublist(1));
         _videoSub = sub;
         sub.onData(onVideo);
         sub.onDone(_onVideoDone);
@@ -194,22 +195,31 @@ class MirrorSession extends ChangeNotifier {
   Future<void> openPlayer() async {
     _relay = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
     _relay!.listen((c) {
-      if (_player != null) {
-        c.destroy();
-        return;
-      }
-      _player = c;
       c.setOption(SocketOption.tcpNoDelay, true);
-      final pending = _bytes.takeBytes();
-      if (pending.isNotEmpty) c.add(pending);
-      c.listen((_) {}, onDone: () => _player = null, onError: (_) => _player = null);
+      void gone() {
+        _players.remove(c);
+        c.destroy();
+      }
+
+      unawaited(c.done.then((_) => gone(), onError: (_) => gone()));
+      c.listen((_) {}, onDone: gone, onError: (_) => gone());
+      // Every player starts with a full picture, also one that joins in the middle.
+      c.add(_tail.replay);
+      _players.add(c);
     });
     videoUrl = 'tcp://127.0.0.1:${_relay!.port}';
   }
 
   void closePlayer() {
-    _player?.destroy();
+    _dropPlayers();
     unawaited(_relay?.close());
+  }
+
+  void _dropPlayers() {
+    for (final c in _players.toList()) {
+      c.destroy();
+    }
+    _players.clear();
   }
 
   StreamSubscription<Uint8List>? _videoSub;
@@ -217,11 +227,9 @@ class MirrorSession extends ChangeNotifier {
   /// A piece of the H.264 stream from the device.
   void onVideo(Uint8List d) {
     bytesIn += d.length;
-    final pl = _player;
-    if (pl != null) {
-      pl.add(d);
-    } else if (_bytes.length < 8 << 20) {
-      _bytes.add(d);
+    _tail.add(d);
+    for (final c in _players) {
+      c.add(d);
     }
   }
 
@@ -230,7 +238,7 @@ class MirrorSession extends ChangeNotifier {
       status = 'ended';
       notifyListeners();
     }
-    _player?.destroy();
+    _dropPlayers();
   }
 
   void _onLog(String s) {
@@ -354,7 +362,7 @@ class MirrorSession extends ChangeNotifier {
     await _videoSub?.cancel();
     _video?.destroy();
     _control?.destroy();
-    _player?.destroy();
+    _dropPlayers();
     await _relay?.close();
     _server?.kill();
     _server = null;

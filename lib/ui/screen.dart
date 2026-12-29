@@ -401,6 +401,9 @@ class _Live extends StatefulWidget {
 class _LiveState extends State<_Live> {
   bool screenOff = false;
 
+  /// The same video player whatever is around it: a new one would lose the picture for a moment.
+  final _view = GlobalKey();
+
   @override
   void initState() {
     super.initState();
@@ -504,7 +507,7 @@ class _LiveState extends State<_Live> {
       padding: const EdgeInsets.all(6),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(18),
-        child: MirrorView(session: s, onFullScreen: () => openFullScreen(context, s, widget.conn.peer.name), onNoControl: () => snack(context, 'Turn on control to click here')),
+        child: MirrorView(key: _view, session: s, onFullScreen: () => openFullScreen(context, s, widget.conn.peer.name), onNoControl: () => snack(context, 'Turn on control to click here')),
       ),
     );
     final panel = Column(
@@ -555,28 +558,27 @@ class _LiveState extends State<_Live> {
           );
     return CallbackShortcuts(
       bindings: {const SingleActivator(LogicalKeyboardKey.f11): () => openFullScreen(context, s, widget.conn.peer.name)},
-      child: s.canControl || s.status != 'live'
-          ? body
-          : Column(
-              children: [
-                Container(
-                  color: pal.pc,
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                  child: Row(
-                    children: [
-                      Icon(Icons.visibility_rounded, color: pal.p2, size: 20),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Text('You can look, but not click yet.', style: TextStyle(color: pal.ink)),
-                      ),
-                      const SizedBox(width: 8),
-                      Btn('Turn on control', small: true, onTap: () => _askControl(s)),
-                    ],
+      child: Column(
+        children: [
+          if (!s.canControl && s.status == 'live')
+            Container(
+              color: pal.pc,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+              child: Row(
+                children: [
+                  Icon(Icons.visibility_rounded, color: pal.p2, size: 20),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text('You can look, but not click yet.', style: TextStyle(color: pal.ink)),
                   ),
-                ),
-                Expanded(child: body),
-              ],
+                  const SizedBox(width: 8),
+                  Btn('Turn on control', small: true, onTap: () => _askControl(s)),
+                ],
+              ),
             ),
+          Expanded(child: body),
+        ],
+      ),
     );
   }
 
