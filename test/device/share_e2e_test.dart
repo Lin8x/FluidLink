@@ -178,29 +178,62 @@ void main() {
     s.home();
     await waitFor(() async => RegExp('launcher', caseSensitive: false).hasMatch(await front()), 'Home');
 
-    // A drag from the middle upwards, sent live, opens the app drawer.
-    final before = video.length;
-    s.touch(0, s.videoW * .5, s.videoH * .7);
-    for (var i = 1; i <= 15; i++) {
-      await Future.delayed(const Duration(milliseconds: 16));
-      s.touch(2, s.videoW * .5, s.videoH * (.7 - i * .035));
+    // Drags and the wheel move a list: its top goes away and comes back.
+    await sh('am start -a android.settings.SETTINGS');
+    await waitFor(() async => (await tree()).contains('Network'), 'the settings');
+    Future<void> drag(double from, double to) async {
+      final x = s!;
+      await waitFor(() => x.control, 'control after reading the screen');
+      await Future.delayed(const Duration(seconds: 1));
+      x.touch(0, x.videoW * .5, x.videoH * from);
+      for (var i = 1; i <= 15; i++) {
+        await Future.delayed(const Duration(milliseconds: 16));
+        x.touch(2, x.videoW * .5, x.videoH * (from + (to - from) * i / 15));
+      }
+      x.touch(1, x.videoW * .5, x.videoH * to);
+      await Future.delayed(const Duration(seconds: 3));
     }
-    s.touch(1, s.videoW * .5, s.videoH * .17);
-    await Future.delayed(const Duration(seconds: 2));
+
+    final before = video.length;
+    await drag(.75, .2);
     await shot('10-drag');
+    expect(await tree(), isNot(contains('Network')));
     expect(video.length, greaterThan(before));
-    s.scroll(s.videoW * .5, s.videoH * .5, 0, -3);
+    await waitFor(() => s!.control, 'control after reading the screen');
     await Future.delayed(const Duration(seconds: 1));
+    for (var i = 0; i < 6; i++) {
+      s.scroll(s.videoW * .5, s.videoH * .5, 0, 3);
+      await Future.delayed(const Duration(milliseconds: 500));
+    }
+    await Future.delayed(const Duration(seconds: 2));
+    await shot('10-wheel');
+    expect(await tree(), contains('Network'));
+    // A quick drag at home opens the list of apps.
+    await waitFor(() => s!.control, 'control after reading the screen');
+    s.home();
+    await Future.delayed(const Duration(seconds: 2));
+    await drag(.7, .17);
+    await shot('10-apps');
     s.back();
-    await Future.delayed(const Duration(seconds: 1));
 
     // 4. Turning the phone starts the picture again at the new shape.
+    Future<void> turn(int r) async {
+      await sh('settings put system user_rotation $r');
+      await sh('wm user-rotation lock $r || wm set-user-rotation lock $r');
+    }
+
+    Future<bool> wide() async {
+      final m = RegExp(r'cur=(\d+)x(\d+)').firstMatch(await sh('dumpsys window displays'));
+      return m != null && int.parse(m[1]!) > int.parse(m[2]!);
+    }
+
     await sh('am start -a android.settings.SETTINGS');
     await Future.delayed(const Duration(seconds: 2));
     var had = sizes;
-    await sh('settings put system user_rotation 1');
+    await turn(1);
+    await waitFor(wide, 'the emulator itself to turn');
     await waitFor(() => sizes > had, 'a new picture size after turning');
-    await sh('settings put system user_rotation 0');
+    await turn(0);
     await Future.delayed(const Duration(seconds: 3));
 
     // 5. The connection breaks: it comes back without asking.

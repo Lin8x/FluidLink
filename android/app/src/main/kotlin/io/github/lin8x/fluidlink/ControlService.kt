@@ -7,11 +7,13 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.graphics.Path
+import android.graphics.PathMeasure
 import android.media.AudioManager
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
-import android.os.Looper
+import android.os.HandlerThread
+import android.os.SystemClock
 import android.provider.Settings
 import android.view.KeyEvent
 import android.view.accessibility.AccessibilityEvent
@@ -19,6 +21,7 @@ import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.Toast
 import java.io.DataInputStream
 import kotlin.math.abs
+import kotlin.math.hypot
 
 /**
  * "FluidLink control": taps, scrolls and types for the linked computer the screen is shared
@@ -26,7 +29,9 @@ import kotlin.math.abs
  * screen isn't shared. It doesn't listen to accessibility events.
  */
 class ControlService : AccessibilityService() {
-    private val main = Handler(Looper.getMainLooper())
+    // Its own thread, so a busy app never makes the finger stutter.
+    private val thread = HandlerThread("control").apply { start() }
+    private val h = Handler(thread.looper)
 
     override fun onServiceConnected() {
         instance = this
@@ -50,11 +55,12 @@ class ControlService : AccessibilityService() {
 
     override fun onDestroy() {
         if (instance === this) instance = null
+        thread.quitSafely()
         super.onDestroy()
     }
 
     fun act(f: ControlService.() -> Unit) {
-        main.post {
+        h.post {
             try {
                 f()
             } catch (e: Exception) {
@@ -75,6 +81,7 @@ class ControlService : AccessibilityService() {
     private var toX = 0f
     private var toY = 0f
     private var lift = false
+    private val trail = ArrayDeque<Triple<Long, Float, Float>>() // where the mouse just was
     private var wheelX = 0f
     private var wheelY = 0f
     private var wheelAtX = 0f
@@ -85,6 +92,10 @@ class ControlService : AccessibilityService() {
         val (w, h, _) = ScreenService.screen(this)
         val px = (x * w).coerceIn(0f, w - 1f)
         val py = (y * h).coerceIn(0f, h - 1f)
+        val now = SystemClock.uptimeMillis()
+        if (action == 0) trail.clear()
+        trail.addLast(Triple(now, px, py))
+        while (trail.size > 1 && now - trail.first().first > 100) trail.removeFirst()
         when (action) {
             0 -> {
                 if (down) return
@@ -137,10 +148,19 @@ class ControlService : AccessibilityService() {
         if (lift) {
             down = false
             lift = false
-            send(s.continueStroke(p, 0, if (moved) 16 else 1, false))
+            send(s.continueStroke(p, 0, if (moved) lastPiece(p) else 1, false))
         } else {
             send(s.continueStroke(p, 0, 16, true))
         }
+    }
+
+    /** How long the last piece takes, so that letting go keeps the hand's speed: lists fly on. */
+    private fun lastPiece(p: Path): Long {
+        val (t0, x0, y0) = trail.firstOrNull() ?: return 16
+        val (t1, x1, y1) = trail.last()
+        val speed = hypot(x1 - x0, y1 - y0) / maxOf(1L, t1 - t0) // pixels a millisecond
+        if (speed < .1f) return 16
+        return (PathMeasure(p, false).length / speed).toLong().coerceIn(8, 90)
     }
 
     private fun send(s: GestureDescription.StrokeDescription) {
@@ -159,7 +179,7 @@ class ControlService : AccessibilityService() {
                 down = false
                 lift = false
             }
-        }, main)
+        }, h)
         if (!ok) {
             busy = false
             stroke = null
