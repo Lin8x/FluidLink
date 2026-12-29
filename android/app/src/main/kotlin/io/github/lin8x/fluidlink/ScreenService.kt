@@ -102,7 +102,7 @@ class ScreenService : Service() {
 
     private fun notification(): Notification {
         val stop = PendingIntent.getService(this, 14, Intent(this, ScreenService::class.java).setAction("stop"), PendingIntent.FLAG_IMMUTABLE)
-        return Notification.Builder(this, ScreenShare.channel(this))
+        return Notification.Builder(this, ScreenShare.quietChannel(this))
             .setSmallIcon(R.drawable.ic_stat_link)
             .setContentTitle("${ScreenShare.name} can see your screen")
             .setOngoing(true)

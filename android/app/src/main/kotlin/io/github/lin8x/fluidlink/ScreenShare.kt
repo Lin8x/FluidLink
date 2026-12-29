@@ -42,6 +42,14 @@ object ScreenShare {
         return CHANNEL
     }
 
+    /** For "… can see your screen": it stays in the list, but never pops up over the screen. */
+    fun quietChannel(c: Context): String {
+        c.getSystemService(NotificationManager::class.java).createNotificationChannel(NotificationChannel("screenOn", "Screen is shared", NotificationManager.IMPORTANCE_LOW).apply {
+            description = "Shows who can see this screen, with a button to stop"
+        })
+        return "screenOn"
+    }
+
     /** Asks the person: at once when Android lets FluidLink open a screen, else with a notification. */
     fun ask(c: Context, direct: Boolean) {
         asking = true
