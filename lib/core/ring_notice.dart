@@ -34,6 +34,16 @@ class RingNotice {
     }
   }
 
+  /// Another notification that stays until it is answered, with one button (Linux only).
+  Future<bool> showText(String title, {required String action, required void Function() onStop}) async {
+    _onStop = onStop;
+    try {
+      return Platform.isLinux && await _linux(title, action: action, category: 'device').timeout(const Duration(seconds: 3));
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<void> hide() async {
     _onStop = null;
     try {
@@ -71,7 +81,7 @@ class RingNotice {
   static final _path = DBusObjectPath('/org/freedesktop/Notifications');
   DBusRemoteObject _service(DBusClient c) => DBusRemoteObject(c, name: _name, path: _path);
 
-  Future<bool> _linux(String title) async {
+  Future<bool> _linux(String title, {String action = 'Stop ringing', String category = 'call.incoming'}) async {
     var bus = _bus;
     if (bus == null) {
       bus = _bus = _connect();
@@ -90,10 +100,10 @@ class RingNotice {
       const DBusString('io.github.lin8x.fluidlink'),
       DBusString(title),
       const DBusString('Click to stop'),
-      DBusArray.string(['default', 'Stop ringing', 'stop', 'Stop ringing']),
+      DBusArray.string(['default', action, 'stop', action]),
       DBusDict.stringVariant({
         'urgency': const DBusByte(2), // stays until it is stopped, also in "do not disturb"
-        'category': const DBusString('call.incoming'),
+        'category': DBusString(category),
         'desktop-entry': const DBusString('io.github.lin8x.fluidlink'),
         'suppress-sound': const DBusBoolean(true),
       }),

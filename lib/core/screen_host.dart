@@ -45,11 +45,25 @@ class ScreenHost extends ChangeNotifier {
       if (!sharing && e['reason'] == 'declined') a.completeError(HttpError(403, 'The phone said no'));
     }
     if (peer != null && (was != sharing || had != control)) {
-      host.events.add('screen', {'for': peer, 'sharing': sharing, 'control': control, 'reason': '${e['reason'] ?? ''}'});
+      host.events.add('screen', {'for': peer, 'sharing': sharing, 'control': controls(peer!), 'reason': '${e['reason'] ?? ''}'});
     }
     if (was && !sharing) {
       _close();
       peer = null;
+    }
+    notifyListeners();
+  }
+
+  /// [id] may also tap and type: the switch for that device, and Android's own.
+  bool controls(String id) => control && (host.store.peers[id]?.perms.control ?? false);
+
+  /// The switches for this device changed on this phone.
+  void permsChanged(String id) {
+    if (peer != id) return;
+    if (!(host.store.peers[id]?.perms.screen ?? false)) {
+      unawaited(stop().catchError((_) {}));
+    } else if (sharing) {
+      host.events.add('screen', {'for': id, 'sharing': true, 'control': controls(id), 'reason': ''});
     }
     notifyListeners();
   }
@@ -123,6 +137,7 @@ class ScreenHost extends ChangeNotifier {
     s.route('GET', '/v1/screen/video', (r) async {
       if (!Platform.isAndroid && fake == null) throw HttpError(404, 'Only phones and tablets share their screen for now');
       final id = host.peerOf(r);
+      if (!(host.store.peers[id]?.perms.screen ?? false)) throw HttpError(403, 'The phone doesn’t show its screen to you. Turn it on in FluidLink there.');
       await refresh();
       if (peer != null && peer != id && (sharing || _answer?.isCompleted == false)) throw HttpError(409, 'The phone is sharing its screen with another device');
       if (!sharing) {
@@ -155,13 +170,13 @@ class ScreenHost extends ChangeNotifier {
       await for (final b in r.raw) {
         // Only for the share this began with, and only while it lasts.
         if (!sharing || sock == null || !identical(sock, _native)) break;
-        sock.add(b);
+        if (controls(peer!)) sock.add(b);
       }
       return const JsonRes({'ok': true});
     });
     s.route('GET', '/v1/screen', (r) async {
       await refresh();
-      return JsonRes({'sharing': sharing && peer == host.peerOf(r), 'control': control});
+      return JsonRes({'sharing': sharing && peer == host.peerOf(r), 'control': controls(host.peerOf(r)), 'see': host.store.peers[host.peerOf(r)]?.perms.screen ?? false});
     });
     s.route('POST', '/v1/screen/stop', (r) async {
       if (peer == host.peerOf(r)) await stop();
@@ -169,11 +184,13 @@ class ScreenHost extends ChangeNotifier {
     });
     s.route('POST', '/v1/screen/control', (r) async {
       mine(r);
+      if (!(host.store.peers[host.peerOf(r)]?.perms.control ?? false)) throw HttpError(403, 'Control is off for this computer. Turn it on in FluidLink on the phone.');
       await _call('controlAsk');
       return const JsonRes({'ok': true});
     });
     s.route('POST', '/v1/screen/copy', (r) async {
       mine(r);
+      if (!controls(host.peerOf(r))) throw HttpError(403, 'Control is off on the phone');
       return JsonRes({
         'text': await _call('screenCopy', {'cut': (await r.json())['cut'] == true}),
       });

@@ -33,9 +33,24 @@ class Identity {
 /// What a linked device may use on this one. Asked on the phone, per computer.
 class Perms {
   bool photos, files, notifications, messages, clipboard, tools;
+
+  /// This device's screen: whether the other one may see it, may tap and type, and (computers)
+  /// whether someone here has to allow it first.
+  bool screen, control, askFirst;
   Set<String> mutedApps; // notification packages that are never sent
 
-  Perms({this.photos = true, this.files = true, this.notifications = true, this.messages = true, this.clipboard = true, this.tools = true, Set<String>? mutedApps}) : mutedApps = mutedApps ?? {};
+  Perms({
+    this.photos = true,
+    this.files = true,
+    this.notifications = true,
+    this.messages = true,
+    this.clipboard = true,
+    this.tools = true,
+    this.screen = true,
+    this.control = true,
+    this.askFirst = true,
+    Set<String>? mutedApps,
+  }) : mutedApps = mutedApps ?? {};
 
   bool allows(String cap) => switch (cap) {
     'photos' => photos,
@@ -44,6 +59,8 @@ class Perms {
     'messages' => messages,
     'clipboard' => clipboard,
     'tools' => tools,
+    'screen' => screen,
+    'control' => control,
     _ => true,
   };
 
@@ -61,10 +78,27 @@ class Perms {
         clipboard = on;
       case 'tools':
         tools = on;
+      case 'screen':
+        screen = on;
+      case 'control':
+        control = on;
+      case 'askFirst':
+        askFirst = on;
     }
   }
 
-  Map<String, dynamic> toJson() => {'photos': photos, 'files': files, 'notifications': notifications, 'messages': messages, 'clipboard': clipboard, 'tools': tools, 'muted': mutedApps.toList()};
+  Map<String, dynamic> toJson() => {
+    'photos': photos,
+    'files': files,
+    'notifications': notifications,
+    'messages': messages,
+    'clipboard': clipboard,
+    'tools': tools,
+    'screen': screen,
+    'control': control,
+    'askFirst': askFirst,
+    'muted': mutedApps.toList(),
+  };
   static Perms fromJson(Map? j) => j == null
       ? Perms()
       : Perms(
@@ -74,6 +108,9 @@ class Perms {
           messages: j['messages'] ?? true,
           clipboard: j['clipboard'] ?? true,
           tools: j['tools'] ?? true,
+          screen: j['screen'] ?? true,
+          control: j['control'] ?? true,
+          askFirst: j['askFirst'] ?? true,
           mutedApps: Set<String>.from(j['muted'] ?? const []),
         );
 }
@@ -217,6 +254,7 @@ class Settings {
   String quality = 'auto'; // auto | sharp | smooth | saver
   bool screenOffWhileMirroring = false;
   bool keepAwake = true;
+  String screenToken = ''; // Wayland: the desktop's own "remember this" for sharing the screen
 
   // Apps
   List<String> pinnedApps = []; // "peerId/package"
@@ -257,6 +295,7 @@ class Settings {
     'quality': quality,
     'screenOff': screenOffWhileMirroring,
     'keepAwake': keepAwake,
+    'screenToken': screenToken,
     'pinned': pinnedApps,
     'recent': recentApps,
     'selected': selectedPeer,
@@ -290,6 +329,7 @@ class Settings {
     s.quality = j['quality'] ?? 'auto';
     s.screenOffWhileMirroring = j['screenOff'] ?? false;
     s.keepAwake = j['keepAwake'] ?? true;
+    s.screenToken = j['screenToken'] ?? '';
     s.pinnedApps = List<String>.from(j['pinned'] ?? const []);
     s.recentApps = List<String>.from(j['recent'] ?? const []);
     s.selectedPeer = j['selected'];

@@ -7,6 +7,7 @@ import 'package:path/path.dart' as p;
 
 import 'clip.dart';
 import 'native.dart';
+import 'pc_screen.dart';
 import 'ring_notice.dart';
 import 'screen_host.dart';
 import 'server.dart';
@@ -38,6 +39,9 @@ class Host {
   /// This phone's screen, shared with one linked device at a time.
   late final ScreenHost screen = ScreenHost(this);
 
+  /// This computer's screen, the same way.
+  late PcScreen pc = PcScreen(this);
+
   Host(this.store, this.peerOf);
 
   Perms _perms(Req r) => store.peers[peerOf(r)]?.perms ?? Perms(photos: false, files: false, notifications: false, messages: false, clipboard: false, tools: false);
@@ -52,6 +56,7 @@ class Host {
     'clipboard',
     'tools',
     if (Platform.isAndroid) ...['notifications', 'messages', 'apps', 'screen', 'screenShare'],
+    if (!Platform.isAndroid && pc.available) 'pcScreen',
   ];
 
   Future<void> init() async {
@@ -236,6 +241,7 @@ class Host {
     });
 
     screen.mount(s);
+    pc.mount(s);
 
     // Clipboard
     s.route('GET', '/v1/clip', (r) async {

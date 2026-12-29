@@ -461,6 +461,7 @@ class PeerConn extends ChangeNotifier {
         };
     }
     if (e['type'] == 'screen' || e['type'] == 'screenOffer') engine.onScreen?.call(this, e);
+    if (e['type'] == 'pcScreen') engine.onPcScreen?.call(this, e);
     _changes.add(e);
     if (_running) notifyListeners();
     engine.notifyListeners();
@@ -563,6 +564,9 @@ class Engine extends ChangeNotifier {
 
   /// A phone's screen: it offers to share, stopped, or control was switched on or off.
   void Function(PeerConn c, Map e)? onScreen;
+
+  /// A computer's screen: it stopped, or its switches for this device changed.
+  void Function(PeerConn c, Map e)? onPcScreen;
 
   /// Called when a linked device's clipboard changes (the app copies it here).
   void Function(Peer from, ClipItem item)? onClip;
@@ -841,6 +845,7 @@ class Engine extends ChangeNotifier {
       final id = r.id!;
       store.peers.remove(id);
       host.screen.forget(id);
+      host.pc.forget(id);
       conns.remove(id)?.stop();
       gate.cut(id);
       await store.savePeers();
@@ -900,6 +905,7 @@ class Engine extends ChangeNotifier {
     // Cut it off here first; telling the other side can wait or fail.
     store.peers.remove(peer.id);
     host.screen.forget(peer.id);
+    host.pc.forget(peer.id);
     gate.cut(peer.id);
     try {
       if (c != null && c.online) await c.client!.post('/v1/unlink', null, timeout: const Duration(seconds: 5));
@@ -927,6 +933,9 @@ class Engine extends ChangeNotifier {
         messages: a.messages && b.messages,
         clipboard: a.clipboard && b.clipboard,
         tools: a.tools && b.tools,
+        screen: a.screen && b.screen,
+        control: a.control && b.control,
+        askFirst: a.askFirst || b.askFirst,
         mutedApps: {...a.mutedApps, ...b.mutedApps},
       );
   }
@@ -975,6 +984,16 @@ class Engine extends ChangeNotifier {
     peer.name = name.trim().isEmpty ? peer.name : name.trim();
     await store.savePeers();
     notifyListeners();
+  }
+
+  /// What [peer] may do with this device's screen changed here: it counts at once.
+  Future<void> screenPerms(Peer peer) async {
+    if (Platform.isAndroid) {
+      host.screen.permsChanged(peer.id);
+    } else {
+      host.pc.permsChanged(peer.id);
+    }
+    await savePerms();
   }
 
   Future<void> savePerms() async {

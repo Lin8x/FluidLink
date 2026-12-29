@@ -27,6 +27,7 @@ class FlApp : Application() {
             loader.ensureInitializationComplete(app, null)
             val e = FlutterEngine(app)
             Bridge(app, e).attach()
+            ScreenPlayer(e).attach()
             e.dartExecutor.executeDartEntrypoint(DartExecutor.DartEntrypoint.createDefault())
             FlutterEngineCache.getInstance().put(ENGINE, e)
             return e
