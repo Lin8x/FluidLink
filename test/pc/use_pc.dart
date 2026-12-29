@@ -119,6 +119,15 @@ class Target extends StatelessWidget {
   );
 }
 
+/// The linking pages close themselves a moment after linking, and could take this one with them.
+Future<void> target() async {
+  await Future.delayed(const Duration(seconds: 2));
+  navKey.currentState!.popUntil((r) => r.isFirst);
+  unawaited(navKey.currentState!.push(fade<void>(const Target())));
+  await Future.delayed(const Duration(seconds: 1));
+  check(all((w) => w is Target).isNotEmpty, 'the test page shows');
+}
+
 Future<void> drive() async {
   final tmp = await Directory.systemTemp.createTemp('fl-use');
   final phone = Engine();
@@ -138,9 +147,7 @@ Future<void> drive() async {
   final c = phone.conns[at.peer!.id]!..poke();
   await waitFor(() => c.online, 'the phone is online');
   await waitFor(() => c.can('pcScreen'), 'this computer offers its screen');
-  navKey.currentState!.popUntil((r) => r.isFirst);
-  unawaited(navKey.currentState!.push(fade<void>(const Target())));
-  await Future.delayed(const Duration(seconds: 1));
+  await target();
 
   final got = Recorder();
   final v = PcView(connect: () async => c.client!, player: got);
@@ -189,9 +196,7 @@ Future<void> drive() async {
   v.click(PcButton.right);
   await waitFor(() => seen.contains('down 2'), 'the right button');
   await picture('3-used');
-  navKey.currentState!.popUntil((r) => r.isFirst);
-  unawaited(navKey.currentState!.push(fade<void>(const Target())));
-  await Future.delayed(const Duration(seconds: 1));
+  await target();
 
   // Only look: nothing gets through anymore, the picture goes on.
   final peer = engine.store.peers[phone.me.id]!;
