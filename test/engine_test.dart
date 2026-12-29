@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:fluidlink/core/client.dart';
 import 'package:fluidlink/core/clip.dart';
 import 'package:fluidlink/core/engine.dart';
+import 'package:fluidlink/core/store.dart';
 import 'package:fluidlink/mirror/phone_share.dart';
 import 'package:path/path.dart' as p;
 
@@ -73,6 +74,73 @@ void main() {
     // Both pinned the other's real certificate.
     expect(a.store.peers[b.me.id]!.fingerprint, b.me.fingerprint);
     expect(b.store.peers[a.me.id]!.fingerprint, a.me.fingerprint);
+  });
+
+  test('linking the same device again keeps its name and settings, without a second entry', () async {
+    await link();
+    final p1 = a.store.peers[b.me.id]!;
+    await a.rename(p1, 'My phone');
+    p1.perms.messages = false;
+    p1.clipMode = 'auto';
+    expect((await link()).status, 'approved');
+    final p2 = a.store.peers.values.single;
+    expect(p2.secret, isNot(p1.secret));
+    expect([p2.name, p2.perms.messages, p2.perms.photos, p2.clipMode], ['My phone', false, true, 'auto']);
+  });
+
+  group('a device that looks like an old one', () {
+    late Peer fresh, old;
+    setUp(() async {
+      await link();
+      fresh = a.store.peers[b.me.id]!;
+      await waitFor(() => a.conns[b.me.id]!.online);
+      old = Peer(id: 'old', name: 'Kitchen tablet', kind: fresh.kind, os: fresh.os, fingerprint: 'ab12' * 16, secret: 'oldsecret', ownName: fresh.ownName, model: fresh.model, clipMode: 'auto');
+      old.perms
+        ..files = false
+        ..mutedApps = {'com.example.app'};
+      a.store.peers['old'] = old;
+      a.settings
+        ..selectedPeer = 'old'
+        ..pinnedApps = ['old/com.example.notes', 'x/y'];
+    });
+
+    test('is only asked about, and "yes" makes them one and stops the old key', () async {
+      expect(a.lookalike(fresh), old);
+      expect(a.store.peers, hasLength(2), reason: 'nothing happens before the answer');
+      fresh.perms.tools = false;
+      final secret = fresh.secret, fp = fresh.fingerprint;
+      await a.joinSame(fresh, old);
+      expect(a.store.peers.keys, [b.me.id]);
+      expect([fresh.name, fresh.clipMode, fresh.secret, fresh.fingerprint], ['Kitchen tablet', 'auto', secret, fp]);
+      expect([fresh.perms.files, fresh.perms.tools, fresh.perms.photos], [false, false, true], reason: 'never wider than either');
+      expect(fresh.perms.mutedApps, {'com.example.app'});
+      expect(a.settings.selectedPeer, b.me.id);
+      expect(a.settings.pinnedApps, ['${b.me.id}/com.example.notes', 'x/y']);
+      final c = PeerClient(host: '127.0.0.1', port: a.port, expectFingerprint: a.me.fingerprint, selfId: 'old', secret: 'oldsecret');
+      await expectLater(c.get('/v1/status'), throwsA(isA<PeerError>().having((e) => e.status, 'status', 401)));
+      c.close();
+      expect(a.conns[b.me.id]!.online, isTrue, reason: 'the new link goes on');
+    });
+
+    test('"no" keeps both and is remembered', () async {
+      await a.keepBoth(fresh, old);
+      expect(a.lookalike(fresh), isNull);
+      expect(a.store.peers, hasLength(2));
+      expect(Peer.fromJson(fresh.toJson()).notSame, {'old'});
+    });
+
+    test('no question for another model, another kind, or before it proved its key', () async {
+      fresh.model = 'Model one';
+      old.model = 'Model two';
+      expect(a.lookalike(fresh), isNull);
+      old.model = fresh.model;
+      old.kind = 'tv';
+      expect(a.lookalike(fresh), isNull);
+      old.kind = fresh.kind;
+      expect(a.lookalike(fresh), old);
+      a.conns[b.me.id]!.online = false;
+      expect(a.lookalike(fresh), isNull);
+    });
   });
 
   test('pair code is the same on both sides and changes with the nonce', () {

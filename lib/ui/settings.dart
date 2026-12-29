@@ -195,6 +195,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 actions: [Btn.p('Link a device', onTap: () => openLink(context))],
               ),
             if (devs.isNotEmpty) ...[
+              const SameDevice(),
               const DeviceList(),
               const SizedBox(height: 12),
               _card([

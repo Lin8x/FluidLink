@@ -76,6 +76,7 @@ class _HomePageState extends State<HomePage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        const SameDevice(),
         Wrap(
           spacing: 8,
           runSpacing: 8,
@@ -390,6 +391,7 @@ class _DeviceCard extends StatelessWidget {
                     ),
                   ),
                   Dot(on: c.online),
+                  IconBtn(Icons.more_vert_rounded, tip: 'Rename, test or unlink', onTap: () => deviceMenu(context, c)),
                 ],
               ),
               const SizedBox(height: 8),

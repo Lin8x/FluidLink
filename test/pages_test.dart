@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -168,10 +169,8 @@ void main() {
     await settle(t);
     expect(find.text('FluidLink is locked'), findsOneWidget);
     await save(t, 'locked');
-    for (final d in ['4', '8', '2', '6']) {
-      await t.sendKeyEvent({'4': LogicalKeyboardKey.digit4, '8': LogicalKeyboardKey.digit8, '2': LogicalKeyboardKey.digit2, '6': LogicalKeyboardKey.digit6}[d]!, character: d);
-      await t.pump();
-    }
+    t.testTextInput.enterText('4826');
+    await settle(t);
     await t.runAsync(() async {
       await t.tap(find.text('Unlock'));
       for (var i = 0; i < 50 && engine.lock.locked; i++) {
@@ -198,6 +197,166 @@ void main() {
     expect(engine.store.peers.containsKey('p1'), isTrue);
     await save(t, 'flow-confirm');
     await t.pumpWidget(const SizedBox());
+  });
+
+  for (final (name, size, platform, keyboard) in [
+    ('phone', const Size(390, 844), TargetPlatform.android, 300.0),
+    ('small-phone', const Size(320, 568), TargetPlatform.android, 230.0),
+    ('computer', const Size(1280, 800), TargetPlatform.linux, 0.0),
+  ]) {
+    testWidgets('choosing a PIN on a $name: big, nothing moves when typing it again', (t) async {
+      debugDefaultTargetPlatformOverride = platform;
+      try {
+        await open(t, size);
+        navKey.currentState!.push(fade<void>(const PinPage()));
+        await settle(t);
+        final phone = platform == TargetPlatform.android;
+        expect(t.testTextInput.isVisible, phone, reason: 'only a phone opens its keyboard');
+        t.view.viewInsets = FakeViewPadding(bottom: keyboard);
+        await settle(t);
+        Future<void> type(String pin) async {
+          if (phone) {
+            // Straight to the open keyboard: this fails if the box isn't the focused one.
+            t.testTextInput.enterText(pin);
+          } else {
+            for (final d in pin.split('')) {
+              await t.tap(find.text(d));
+              await t.pump();
+            }
+          }
+          await settle(t);
+        }
+
+        final pad = find.byType(PinPad), next = find.text('Continue');
+        final at = t.getRect(pad), button = t.getRect(next);
+        await save(t, 'pin-$name-1');
+        if (phone) expect(at.bottom, lessThanOrEqualTo(button.top), reason: 'above the keyboard and the button');
+        await type('1111');
+        await t.tap(next);
+        await settle(t);
+        expect(t.getRect(pad), at, reason: 'an error moves nothing');
+        await save(t, 'pin-$name-error');
+        await type('482615');
+        await t.tap(next);
+        await settle(t);
+        expect(find.text('Step 2 of 2'), findsOneWidget);
+        expect(t.getRect(pad), at);
+        expect(t.getRect(next), button);
+        expect(t.testTextInput.isVisible, phone, reason: 'the keyboard stays open');
+        await type('4826');
+        await save(t, 'pin-$name-2');
+        if (phone) {
+          await type('482616');
+        } else {
+          // A computer's own keyboard types too.
+          await t.sendKeyEvent(LogicalKeyboardKey.digit1, character: '1');
+          await t.sendKeyEvent(LogicalKeyboardKey.digit6, character: '6');
+          await settle(t);
+        }
+        if (phone) {
+          await t.testTextInput.receiveAction(TextInputAction.done);
+        } else {
+          await t.tap(next);
+        }
+        await settle(t);
+        expect(find.textContaining('weren’t the same'), findsOneWidget);
+        expect(t.getRect(pad), at);
+        expect(t.testTextInput.isVisible, phone);
+        expect(t.takeException(), isNull);
+        await t.pumpWidget(const SizedBox());
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    });
+  }
+
+  testWidgets('the lock screen opens the phone keyboard, also after coming back', (t) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    try {
+      await t.runAsync(() => engine.lock.set('4826', pin: true));
+      await open(t, const Size(390, 844));
+      engine.lock.lockNow();
+      await settle(t);
+      expect(t.testTextInput.isVisible, isTrue);
+      t.testTextInput.hide();
+      for (final s in [AppLifecycleState.inactive, AppLifecycleState.hidden, AppLifecycleState.paused, AppLifecycleState.hidden, AppLifecycleState.inactive, AppLifecycleState.resumed]) {
+        t.binding.handleAppLifecycleStateChanged(s);
+      }
+      await settle(t);
+      expect(t.testTextInput.isVisible, isTrue);
+      await save(t, 'locked-android');
+      t.testTextInput.enterText('4826');
+      await settle(t);
+      await t.runAsync(() async {
+        await t.testTextInput.receiveAction(TextInputAction.done);
+        for (var i = 0; i < 50 && engine.lock.locked; i++) {
+          await Future.delayed(const Duration(milliseconds: 100));
+        }
+      });
+      await settle(t);
+      expect(engine.lock.locked, isFalse);
+      await t.pumpWidget(const SizedBox());
+      // Coming back also looks for devices; let that end.
+      for (final c in engine.conns.values.toList()) {
+        c.stop();
+      }
+      engine.conns.clear();
+      await t.pump(const Duration(seconds: 11));
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
+
+  testWidgets('Unlink is in plain sight, and a phone that comes back is asked about', (t) async {
+    final old = engine.store.peers['p1'] ??= Peer(id: 'p1', name: 'Maya’s phone', kind: 'phone', os: 'Android', fingerprint: 'ab12' * 16, secret: 's');
+    old.lastSeen = DateTime.now().subtract(const Duration(days: 3));
+    final p2 = engine.store.peers['p2'] = Peer(id: 'p2', name: 'Maya’s phone', kind: 'phone', os: 'Android', fingerprint: 'cd34' * 16, secret: 't');
+    final c = engine.conns['p2'] = PeerConn(engine, p2)..online = true;
+    addTearDown(() {
+      engine.conns.remove('p2');
+      engine.store.peers.remove('p2');
+    });
+    for (final (shape, size) in [('phone', const Size(390, 844)), ('desktop', const Size(1280, 800)), ('small', const Size(320, 568)), ('short', const Size(700, 320))]) {
+      await open(t, size);
+      await save(t, 'dev-$shape-home');
+      for (final (name, page) in [('linked', const LinkedPage(name: 'Maya’s phone', id: 'p2') as Widget), ('list', const DevicesPage()), ('one', const DevicePage('p2'))]) {
+        navKey.currentState!.push(fade<void>(page));
+        await settle(t);
+        expect(t.takeException(), isNull, reason: '$shape $name');
+        expect(find.text('Is this the same phone as before?'), findsWidgets);
+        if (name == 'one') expect(find.text('Unlink this phone').hitTestable(), findsOneWidget, reason: 'seen without scrolling');
+        await save(t, 'dev-$shape-$name');
+        navKey.currentState!.popUntil((r) => r.isFirst);
+        await settle(t);
+      }
+    }
+    await open(t, const Size(390, 844));
+    navKey.currentState!.push(fade<void>(const DevicesPage()));
+    await settle(t);
+    await t.runAsync(() async {
+      await t.tap(find.text('No, keep both'));
+      await Future.delayed(const Duration(milliseconds: 200));
+    });
+    await settle(t);
+    expect(find.text('Is this the same phone as before?'), findsNothing);
+    p2.notSame.clear();
+    c.notifyListeners();
+    engine.select('p2');
+    await settle(t);
+    await t.runAsync(() async {
+      await t.tap(find.text('Yes, it’s the same'));
+      await Future.delayed(const Duration(milliseconds: 300));
+    });
+    await settle(t);
+    for (var i = 0; i < 10 && find.text('Unlink').evaluate().length > 1; i++) {
+      await t.runAsync(() => Future.delayed(const Duration(milliseconds: 50))); // each save to disk
+      await settle(t);
+    }
+    expect(engine.store.peers.containsKey('p1'), isFalse);
+    expect(find.text('Unlink'), findsOneWidget);
+    await t.pumpWidget(const SizedBox());
+    engine.store.peers['p1'] = old; // for the tests after this one
+    await t.pump(const Duration(seconds: 6));
   });
 
   testWidgets('the shared screen: start, waiting, looking, controlling, stopped', (t) async {

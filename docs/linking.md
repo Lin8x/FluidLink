@@ -36,4 +36,12 @@ the ports the phone shows on its Wireless debugging screen.
 
 Open FluidLink on both and choose **Link a device**. Scan the code, pick the device under Nearby, or type
 its address. Check that both show the same 6 digits, choose what to share, and approve. **Linked devices**
-lists every link, with Test connection, Rename, Remove and Lost device.
+lists every link, with Unlink on each one, Test connection, Rename and Lost device.
+
+## The same device again
+
+A device that links again with the same key keeps its entry, name and settings. After a reinstall or
+reset it has a new key, so it links like any new device. Once it is connected, and an older entry of the
+same kind has the same model or name and isn't connected, FluidLink asks whether they are the same. A
+match only leads to the question; it grants nothing. "Yes" keeps the old name and settings (never
+allowing more than either entry did) and removes the old key. "No" keeps both and isn't asked again.
