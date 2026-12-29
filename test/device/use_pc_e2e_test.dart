@@ -104,6 +104,8 @@ void main() {
     HttpOverrides.global = null;
     await sh('pm grant $pkg android.permission.POST_NOTIFICATIONS');
     await sh('settings put global hide_error_dialogs 1');
+    // Android's own tip about full screen, shown once, would cover the picture.
+    await sh('settings put secure immersive_mode_confirmations confirmed');
     await adb(['forward', 'tcp:47830', 'tcp:47830']);
     await adb(['reverse', 'tcp:$hostPort', 'tcp:$hostPort']);
     await sh('am start -n $pkg/.MainActivity');
