@@ -179,7 +179,7 @@ class MirrorSession extends ChangeNotifier {
 
       await openPlayer();
       status = 'live';
-      if (target.app != null) startApp(target.app!);
+      if (target.app != null) unawaited(_openApp(target.app!));
       if (screenOff) setScreenPower(false);
       notifyListeners();
     } catch (e) {
@@ -189,6 +189,45 @@ class MirrorSession extends ChangeNotifier {
       error = msg;
       notifyListeners();
     }
+  }
+
+  final _display = Completer<int>();
+
+  /// Opens [pkg] on the virtual screen, for the person using the phone right now. scrcpy's own
+  /// way only knows the apps of the phone's first user.
+  Future<void> _openApp(String pkg) async {
+    try {
+      final id = await _display.future.timeout(const Duration(seconds: 10));
+      if (!RegExp(r'^[A-Za-z0-9_.]+$').hasMatch(pkg)) throw AdbError('Unknown app');
+      const what = '-a android.intent.action.MAIN -c android.intent.category.LAUNCHER';
+      final found = await Adb.out(['shell', 'cmd package resolve-activity --brief --user current $what $pkg'], serial: serial);
+      final activity = launchActivity(found, pkg);
+      if (activity == null) throw AdbError('It isn’t installed for the person using the phone now');
+      final r = await Adb.out(['shell', "am start --user current --display $id $what -n '$activity' 2>&1"], serial: serial);
+      if (r.contains('Error') || r.contains('Exception')) throw AdbError(r.trim().split('\n').last);
+    } catch (e) {
+      if (status != 'live') return;
+      debugPrint('open $pkg: $e');
+      final msg = 'The app didn’t open on the phone. ${e is AdbError ? e.message : ''}'.trim();
+      await stop();
+      status = 'failed';
+      error = msg;
+      notifyListeners();
+    }
+  }
+
+  /// The activity in the output of `cmd package resolve-activity --brief`.
+  static String? launchActivity(String out, String pkg) =>
+      const LineSplitter().convert(out).map((l) => l.trim()).where((l) => RegExp(r'^[\w.]+/[\w.$]+$').hasMatch(l) && l.startsWith('$pkg/')).lastOrNull;
+
+  /// The virtual screen's number in one of the server's log lines.
+  static int? displayId(String line) => int.tryParse(RegExp(r'New display: .*\(id=(\d+)\)').firstMatch(line)?.group(1) ?? '');
+
+  /// The virtual screen for a window of [w]x[h] at [ratio] pixels each: as many Android dp as the
+  /// window has, so text and buttons get the size they have in other windows.
+  static ({int w, int h, int dpi}) displayFor(double w, double h, double ratio) {
+    final k = max(ratio, 1.5);
+    return (w: max((w * k).round() & ~7, 8), h: max((h * k).round() & ~7, 8), dpi: (160 * k).round());
   }
 
   /// The local port the video player reads the picture from.
@@ -245,6 +284,8 @@ class MirrorSession extends ChangeNotifier {
     for (final l in const LineSplitter().convert(s)) {
       if (l.trim().isEmpty) continue;
       _log.add(l);
+      final id = displayId(l);
+      if (id != null && !_display.isCompleted) _display.complete(id);
       if (_log.length > 60) _log.removeAt(0);
       debugPrint('scrcpy: $l');
     }
