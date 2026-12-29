@@ -72,7 +72,8 @@ Future<int> colors(String name) async {
 Future<void> picture(String name) async {
   await waitFor(() => all((w) => w is MirrorView).isNotEmpty, 'the video view ($name)');
   var n = 0;
-  await waitFor(() async => (n = await colors(name)) >= 6 && text('Waiting for the first picture…').isEmpty, 'the picture ($name)');
+  // The app's own buttons and icons make up to about 10 colors, the test video more than 20.
+  await waitFor(() async => text('Waiting for the first picture…').isEmpty && (n = await colors(name)) >= 18, 'the picture ($name)');
   stdout.writeln('OK $name: the picture shows ($n colors)');
 }
 
