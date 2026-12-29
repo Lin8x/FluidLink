@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FluidLink both ways mockup</title>
+<meta name="claude:search" content="Clickable prototype of seeing and controlling a computer from a phone in FluidLink, and the phone from the computer. A simulated computer desktop and phone sit side by side: ask, allow, then move the pointer with a trackpad, tap the picture or type. Each device has its own switches for what the other may do. Black design with blue accents, like a remote desktop app.">
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto+Flex:opsz,wght@8..144,300;8..144,400;8..144,500;8..144,600;8..144,700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,300..600,0..1,0&display=block">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="bar">
+  <div class="brand"><img src="logo.svg" alt=""><div><h1>FluidLink screens, both ways</h1><p>Clickable mockup · draft 1 · made-up names</p></div></div>
+  <div class="tools">
+    <label class="ctl" for="try">Start at
+      <select id="try">
+        <option value="first">First time</option>
+        <option value="always">Nobody at the PC, always allowed</option>
+        <option value="live">Controlling the PC</option>
+        <option value="off">Turned off on the PC</option>
+        <option value="locked">The PC is locked</option>
+      </select>
+    </label>
+    <label class="ctl" for="way"><input type="checkbox" id="way"> Linux with Wayland</label>
+  </div>
+</header>
+<nav class="tabs" id="tabs" aria-label="Device shown"></nav>
+<main class="stage">
+  <figure class="dev" data-dev="desk"><div class="pcf" id="pcf"><div class="pc" id="desk"></div></div><figcaption>Studio PC, its whole screen</figcaption></figure>
+  <figure class="dev" data-dev="phone"><div class="phone" id="frame"><div class="scr" id="phone"></div></div><figcaption>Maya’s phone</figcaption></figure>
+</main>
+<div id="toast" role="status"></div>
+<script src="app.js"></script>
+</body>
+</html>
