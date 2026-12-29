@@ -1,6 +1,13 @@
 # Changelog
 
 Everything that changed in FluidLink, newest first.
+## 0.2.0 (2026-12-29)
+
+### Documentation
+- Connecting away from home, linking and security
+
+### New
+- Connect away from home, step-by-step linking, and a PIN lock
 ## 0.1.4 (2026-12-29)
 
 ### Documentation
