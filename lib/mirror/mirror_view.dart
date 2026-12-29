@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
+import 'phone_share.dart';
 import 'scrcpy.dart';
 
 /// Shows a [MirrorSession]'s video and sends clicks, touches, scrolling and typing back to
@@ -21,7 +22,10 @@ class MirrorView extends StatefulWidget {
 
   /// F11 enters full screen.
   final VoidCallback? onFullScreen;
-  const MirrorView({super.key, required this.session, this.autofocus = true, this.onSize, this.onExit, this.onFullScreen});
+
+  /// Clicked while the device only shows its screen.
+  final VoidCallback? onNoControl;
+  const MirrorView({super.key, this.onNoControl, required this.session, this.autofocus = true, this.onSize, this.onExit, this.onFullScreen});
   @override
   State<MirrorView> createState() => MirrorViewState();
 }
@@ -116,6 +120,10 @@ class MirrorViewState extends State<MirrorView> {
 
   void _down(PointerDownEvent e, Size size) {
     _focus.requestFocus();
+    if (!s.canControl) {
+      widget.onNoControl?.call();
+      return;
+    }
     final pt = _map(e.localPosition, size);
     if (pt == null) return;
     if (e.kind == PointerDeviceKind.mouse) {
@@ -244,9 +252,10 @@ class MirrorViewState extends State<MirrorView> {
                       const SizedBox(height: 12),
                       Text(
                         switch (s.status) {
+                          'starting' when s.waiting => 'Tap Show on the phone, then Share screen',
                           'starting' => 'Connecting to the screen…',
                           'failed' => s.error ?? 'Couldn’t start sharing the screen',
-                          'ended' => 'Screen sharing stopped',
+                          'ended' => (s is PhoneShare ? (s as PhoneShare).endedWhy : null) ?? 'Screen sharing stopped',
                           _ => 'Waiting for the first picture…',
                         },
                         textAlign: TextAlign.center,

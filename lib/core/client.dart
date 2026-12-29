@@ -95,6 +95,24 @@ class PeerClient {
     return rs;
   }
 
+  /// Opens a long answer, like the shared screen. It may take as long as the person there needs.
+  Future<HttpClientResponse> watch(String path, Map<String, String> q) async {
+    final rq = await _http.getUrl(_u(path, q)).timeout(const Duration(seconds: 10));
+    _auth(rq);
+    final rs = await rq.close();
+    if (rs.statusCode >= 400) await _json(rs); // throws with the other device's own words
+    return rs;
+  }
+
+  /// Opens a request whose body is sent bit by bit, each at once (mouse and keyboard).
+  Future<HttpClientRequest> feed(String path) async {
+    final rq = await _http.postUrl(_u(path)).timeout(const Duration(seconds: 10));
+    _auth(rq);
+    rq.headers.contentType = ContentType.binary;
+    rq.bufferOutput = false;
+    return rq;
+  }
+
   void close() => _http.close(force: true);
 }
 

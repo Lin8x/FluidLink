@@ -286,7 +286,10 @@ class _Hero extends StatelessWidget {
     ];
     final actions = <Widget>[
       if (c.online) ...[
-        if (phone) Btn.p('Mirror screen', icon: Icons.cast_rounded, small: true, onTap: () => shell.go(Place.screen)),
+        if (phone)
+          Btn.p('Mirror screen', icon: Icons.cast_rounded, small: true, onTap: () => shell.go(Place.screen))
+        else if (Platform.isAndroid)
+          Btn.p('Share my screen', icon: Icons.cast_rounded, small: true, onTap: () => shell.go(Place.screen)),
         if (c.can('photos')) Btn('Photos', icon: Icons.photo_library_rounded, small: true, onTap: () => shell.go(Place.photos)),
         if (c.can('files')) Btn('Files', icon: Icons.folder_rounded, small: true, onTap: () => shell.go(Place.files)),
         if (c.can('messages')) Btn('Messages', icon: Icons.chat_rounded, small: true, onTap: () => shell.go(Place.messages)),
@@ -617,7 +620,7 @@ class PermsCard extends StatelessWidget {
             sw('messages', Icons.chat_rounded, 'Texts', 'Read and send SMS'),
             sw('clipboard', Icons.content_paste_rounded, 'Clipboard', 'Shared both ways'),
             sw('tools', Icons.widgets_rounded, 'Ring, links and media', 'Find my phone, open links, play and pause'),
-            Tile(icon: Icons.cast_rounded, title: 'Screen', sub: 'Asked by Android itself: USB or wireless debugging', subLines: 2),
+            Tile(icon: Icons.cast_rounded, title: 'Screen', sub: 'Asks you every time', subLines: 2),
           ],
         ),
       ),

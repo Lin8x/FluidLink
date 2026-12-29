@@ -217,6 +217,51 @@ class Bridge(private val app: Application, private val engine: FlutterEngine) : 
                     LinkService.stop(app)
                     result.success(null)
                 }
+                "screenState" -> result.success(ScreenShare.state())
+                "screenSocket" -> result.success(ScreenShare.socketPath(app))
+                "screenAsk" -> {
+                    ScreenShare.name = call.argument<String>("name") ?: "your computer"
+                    ScreenShare.maxSize = (call.argument<Int>("size") ?: 1920).coerceIn(480, 4096)
+                    ScreenShare.bitRate = (call.argument<Int>("rate") ?: 8_000_000).coerceIn(500_000, 40_000_000)
+                    ScreenShare.fps = (call.argument<Int>("fps") ?: 60).coerceIn(10, 120)
+                    ScreenShare.keepAwake = call.argument<Boolean>("awake") ?: true
+                    ScreenShare.ask(app, call.argument<Boolean>("direct") ?: false)
+                    result.success(null)
+                }
+                "screenAttach" -> {
+                    ScreenService.instance?.attach()
+                    result.success(ScreenService.instance != null)
+                }
+                "screenStop" -> {
+                    ScreenShare.stop(app, "stopped")
+                    result.success(null)
+                }
+                "screenCopy" -> result.success(if (ScreenService.instance == null) null else ControlService.instance?.copy(call.argument<Boolean>("cut") ?: false))
+                "controlAsk" -> {
+                    ScreenShare.askControl(app)
+                    result.success(null)
+                }
+                "controlLater" -> {
+                    ScreenShare.prefs(app).edit().putBoolean("controlAsked", true).apply()
+                    if (ScreenService.instance != null) activity?.moveTaskToBack(true)
+                    result.success(null)
+                }
+                "controlSwitch" -> {
+                    startSettings(ControlService.openSwitch(app))
+                    result.success(null)
+                }
+                "controlOff" -> {
+                    ControlService.instance?.disableSelf()
+                    result.success(null)
+                }
+                "appInfo" -> {
+                    startSettings(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${app.packageName}")))
+                    result.success(null)
+                }
+                "openPage" -> {
+                    result.success(openPage)
+                    openPage = null
+                }
                 "installApk" -> {
                     installApk(call.argument<String>("path") ?: "")
                     result.success(null)
@@ -592,6 +637,8 @@ class Bridge(private val app: Application, private val engine: FlutterEngine) : 
     companion object {
         @Volatile var activity: Activity? = null
         @Volatile var foreground = false
+        /** A page Android was asked to open ("control"), until the Dart side takes it. */
+        @Volatile var openPage: String? = null
         var pendingPermission: (() -> Unit)? = null
     }
 }

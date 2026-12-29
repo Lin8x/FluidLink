@@ -12,8 +12,12 @@ import '../core/engine.dart';
 import '../core/util.dart';
 import '../mirror/manager.dart';
 import '../mirror/mirror_view.dart';
+import '../mirror/phone_share.dart';
 import '../mirror/scrcpy.dart';
 import 'layout.dart';
+import 'share_phone.dart';
+import 'shell.dart';
+import 'steps.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -70,6 +74,7 @@ class _ScreenPageState extends State<ScreenPage> {
       final c = engine.selected;
       if (c == null) return const Empty(icon: Icons.cast_rounded, title: 'No device linked yet', text: 'Link a phone, tablet or computer first.');
       if (!isDesktop) {
+        if (Platform.isAndroid && !c.peer.phoneLike) return SharePhone(conn: c);
         return const Empty(
           icon: Icons.cast_rounded,
           title: 'Screens are shown on computers',
@@ -85,8 +90,102 @@ class _ScreenPageState extends State<ScreenPage> {
       }
       final live = mirrors.sessions[c.peer.id];
       if (live != null && live.status != 'ended' && live.status != 'failed') return _Live(conn: c, session: live);
-      return _Setup(conn: c, state: state, checking: checking, failed: live, onCheck: _check);
+      return _Start(conn: c, adb: state == AdbState.ready, last: live);
     },
+  );
+}
+
+/// Before sharing: one button. The phone does the asking.
+class _Start extends StatelessWidget {
+  final PeerConn conn;
+
+  /// Set up with developer options before: it starts without asking.
+  final bool adb;
+  final MirrorSession? last;
+  const _Start({required this.conn, required this.adb, required this.last});
+
+  @override
+  Widget build(BuildContext context) {
+    final c = conn, name = c.peer.name, l = last;
+    final can = adb || c.can('screenShare');
+    final again = l != null;
+    final why = l is PhoneShare ? l.endedWhy : l?.error;
+    return Empty(
+      icon: Icons.cast_rounded,
+      title: !c.online && !adb
+          ? '$name is offline'
+          : again
+          ? why ?? 'Screen sharing stopped'
+          : 'See $name here',
+      text: !c.online && !adb
+          ? 'Open FluidLink on the phone and it connects by itself.'
+          : !can
+          ? 'Update FluidLink on the phone first. Then its screen shows here with one tap, without developer options.'
+          : adb
+          ? 'Use it with your mouse and keyboard. The phone shows that it’s being shared.'
+          : 'The phone asks you to allow it: tap Show, then Share screen. No developer options. Sharing stops when the phone locks.',
+      actions: [
+        if (adb || (c.online && can)) Btn.p(again ? 'Start again' : 'Start', icon: Icons.cast_rounded, onTap: () => unawaited(adb ? mirrors.start(c) : mirrors.startShare(c))),
+        Btn.t('Apps in their own windows', onTap: () => openAppWindowsSetup(c)),
+      ],
+    );
+  }
+}
+
+/// The phone asks the person there; this waits.
+class _Waiting extends StatelessWidget {
+  final PeerConn conn;
+  const _Waiting(this.conn);
+  @override
+  Widget build(BuildContext context) => Empty(
+    icon: Icons.phonelink_ring_rounded,
+    title: 'Tap Show on the phone',
+    text: 'Then tap Share screen. Android asks this each time, so nobody can watch your phone without you.',
+    actions: [Btn('Cancel', onTap: () => mirrors.stop(conn))],
+  );
+}
+
+/// The longer setup with developer options, only for what Android allows no other way.
+void openAppWindowsSetup(PeerConn c) => navKey.currentState?.push(fade<void>(AppWindowsPage(c)));
+
+class AppWindowsPage extends StatefulWidget {
+  final PeerConn conn;
+  const AppWindowsPage(this.conn, {super.key});
+  @override
+  State<AppWindowsPage> createState() => _AppWindowsPageState();
+}
+
+class _AppWindowsPageState extends State<AppWindowsPage> {
+  AdbState? state;
+  bool checking = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _check();
+  }
+
+  Future<void> _check() async {
+    setState(() => checking = true);
+    final s = await mirrors.stateFor(widget.conn);
+    if (mounted) {
+      setState(() {
+        state = s;
+        checking = false;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: mirrors,
+    builder: (context, _) => StepPage(
+      bar: 'Apps in their own windows',
+      title: 'Open one phone app in its own window',
+      text: 'The phone stays free while the app runs here, and you can see the phone while it’s locked. Android only allows this through its developer options, so it needs a longer setup. Showing and controlling the phone doesn’t need it.',
+      wide: true,
+      children: [_Setup(conn: widget.conn, state: state, checking: checking, failed: null, onCheck: _check)],
+    ),
   );
 }
 
@@ -146,7 +245,7 @@ class _SetupState extends State<_Setup> {
                 ),
                 const SizedBox(height: 6),
                 const Mut(
-                  'Showing and controlling the phone’s screen uses Android’s own debugging bridge (adb). FluidLink downloads Google’s official Android platform tools (about 7 MB) into its own folder. Nothing is installed system-wide.',
+                  'Apps in their own windows use Android’s own debugging bridge (adb). FluidLink downloads Google’s official Android platform tools (about 7 MB) into its own folder. Nothing is installed system-wide.',
                   size: 14,
                 ),
                 const SizedBox(height: 12),
@@ -172,12 +271,19 @@ class _SetupState extends State<_Setup> {
         steps.add(
           Empty(
             icon: Icons.cast_rounded,
-            title: 'Ready to show ${c.peer.name}',
-            text: 'See its screen here and use it with your mouse and keyboard. The phone shows that it’s being shared.',
+            title: 'It’s set up',
+            text: 'Open any of the phone’s apps in its own window from the Apps page.',
             actions: [
-              Btn.p('Start mirroring', icon: Icons.cast_rounded, onTap: busy ? null : () => _run(() async => mirrors.start(c))),
+              Btn.p(
+                'Go to Apps',
+                icon: Icons.apps_rounded,
+                onTap: () {
+                  shell.go(Place.apps);
+                  Navigator.of(context).pop();
+                },
+              ),
               Btn(
-                'Open in its own window',
+                'Open the whole screen',
                 icon: Icons.open_in_new_rounded,
                 onTap: () => mirrors.openWindow(c.peer, label: c.peer.name),
               ),
@@ -187,11 +293,11 @@ class _SetupState extends State<_Setup> {
       default:
         steps.addAll([
           Text(
-            'Turn on screen sharing on ${c.peer.name}',
+            'Turn on developer options on ${c.peer.name}',
             style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: pal.ink),
           ),
           const SizedBox(height: 4),
-          const Mut('Android lets a computer show and control the screen through its developer options. You do this once.', size: 14),
+          const Mut('You do this once.', size: 14),
           const SizedBox(height: 12),
           Box(
             child: Column(
@@ -280,13 +386,7 @@ class _SetupState extends State<_Setup> {
             ),
         ]);
     }
-    return SingleChildScrollView(
-      padding: pagePad(context),
-      child: Readable(
-        max: 760,
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: steps),
-      ),
-    );
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: steps);
   }
 }
 
@@ -308,10 +408,16 @@ class _LiveState extends State<_Live> {
   }
 
   List<(IconData, String, VoidCallback)> _tools(MirrorSession s) => [
+    if (s.canControl) ..._controls(s),
+    (Icons.fullscreen_rounded, 'Full screen', () => openFullScreen(context, s, widget.conn.peer.name)),
+    (Icons.open_in_new_rounded, 'Open as a window', () => mirrors.moveToWindow(widget.conn)),
+  ];
+
+  List<(IconData, String, VoidCallback)> _controls(MirrorSession s) => [
     (Icons.arrow_back_rounded, 'Back', s.back),
     (Icons.circle_outlined, 'Home', s.home),
     (Icons.crop_square_rounded, 'Recents', s.recents),
-    (Icons.screen_rotation_rounded, 'Rotate', s.rotate),
+    if (s.overAdb) (Icons.screen_rotation_rounded, 'Rotate', s.rotate),
     (Icons.volume_down_rounded, 'Vol −', () => s.key(AKey.volDown)),
     (Icons.volume_up_rounded, 'Vol +', () => s.key(AKey.volUp)),
     (Icons.notifications_rounded, 'Notifications', s.notificationsPanel),
@@ -323,24 +429,16 @@ class _LiveState extends State<_Live> {
         if (d?.text != null) s.setClipboard(d!.text!, paste: true);
       },
     ),
-    (
-      screenOff ? Icons.mobile_friendly_rounded : Icons.mobile_off_rounded,
-      screenOff ? 'Screen on' : 'Screen off',
-      () {
-        setState(() => screenOff = !screenOff);
-        s.setScreenPower(!screenOff);
-      },
-    ),
-    (Icons.power_settings_new_rounded, 'Power', () => s.key(AKey.power)),
-    (Icons.fullscreen_rounded, 'Full screen', () => openFullScreen(context, s, widget.conn.peer.name)),
-    (
-      Icons.open_in_new_rounded,
-      'Open as a window',
-      () async {
-        await mirrors.stop(widget.conn);
-        await mirrors.openWindow(widget.conn.peer, label: widget.conn.peer.name);
-      },
-    ),
+    if (s.overAdb)
+      (
+        screenOff ? Icons.mobile_friendly_rounded : Icons.mobile_off_rounded,
+        screenOff ? 'Screen on' : 'Screen off',
+        () {
+          setState(() => screenOff = !screenOff);
+          s.setScreenPower(!screenOff);
+        },
+      ),
+    if (s.overAdb) (Icons.power_settings_new_rounded, 'Power', () => s.key(AKey.power)),
   ];
 
   @override
@@ -392,7 +490,13 @@ class _LiveState extends State<_Live> {
             ),
           ],
         ),
-        Mut(widget.conn.peer.adbSerial?.contains(':') == true ? 'Wi-Fi' : 'USB cable'),
+        Mut(
+          !s.overAdb
+              ? widget.conn.link
+              : widget.conn.peer.adbSerial?.contains(':') == true
+              ? 'Wi-Fi'
+              : 'USB cable',
+        ),
         if (s.videoW > 0) Mut('${s.videoW}×${s.videoH}'),
       ],
     );
@@ -400,7 +504,7 @@ class _LiveState extends State<_Live> {
       padding: const EdgeInsets.all(6),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(18),
-        child: MirrorView(session: s, onFullScreen: () => openFullScreen(context, s, widget.conn.peer.name)),
+        child: MirrorView(session: s, onFullScreen: () => openFullScreen(context, s, widget.conn.peer.name), onNoControl: () => snack(context, 'Turn on control to click here')),
       ),
     );
     final panel = Column(
@@ -411,45 +515,79 @@ class _LiveState extends State<_Live> {
         const SizedBox(height: 10),
         toolGrid,
         const SizedBox(height: 10),
-        const Mut(
-          'Click and scroll to use the phone. Right-click is Back. Your keyboard types on the phone; Ctrl+V pastes from this computer and Ctrl+C copies to it. Press F11 or use Full screen for a bigger view.',
-          size: 13,
-        ),
+        if (s.canControl)
+          const Mut(
+            'Click and scroll to use the phone. Right-click is Back. Your keyboard types on the phone; Ctrl+V pastes from this computer and Ctrl+C copies to it. Press F11 or use Full screen for a bigger view.',
+            size: 13,
+          ),
         const SizedBox(height: 6),
         Btn.t('Stop sharing', icon: Icons.stop_circle_outlined, onTap: () => mirrors.stop(widget.conn)),
       ],
     );
+    if (s.waiting) return _Waiting(widget.conn);
+    final body = side
+        ? Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(child: view),
+              SizedBox(
+                width: 360,
+                child: SingleChildScrollView(padding: const EdgeInsets.fromLTRB(8, 8, 18, 18), child: panel),
+              ),
+            ],
+          )
+        : Column(
+            children: [
+              Expanded(child: view),
+              ConstrainedBox(
+                constraints: BoxConstraints(maxHeight: shape.short ? 64 : 230),
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(12, 4, 12, 10),
+                  scrollDirection: shape.short ? Axis.horizontal : Axis.vertical,
+                  child: shape.short
+                      ? Row(
+                          children: [for (final t in tools) IconBtn(t.$1, tip: t.$2, onTap: t.$3)],
+                        )
+                      : panel,
+                ),
+              ),
+            ],
+          );
     return CallbackShortcuts(
       bindings: {const SingleActivator(LogicalKeyboardKey.f11): () => openFullScreen(context, s, widget.conn.peer.name)},
-      child: side
-          ? Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Expanded(child: view),
-                SizedBox(
-                  width: 360,
-                  child: SingleChildScrollView(padding: const EdgeInsets.fromLTRB(8, 8, 18, 18), child: panel),
-                ),
-              ],
-            )
+      child: s.canControl || s.status != 'live'
+          ? body
           : Column(
               children: [
-                Expanded(child: view),
-                ConstrainedBox(
-                  constraints: BoxConstraints(maxHeight: shape.short ? 64 : 230),
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(12, 4, 12, 10),
-                    scrollDirection: shape.short ? Axis.horizontal : Axis.vertical,
-                    child: shape.short
-                        ? Row(
-                            children: [for (final t in tools) IconBtn(t.$1, tip: t.$2, onTap: t.$3)],
-                          )
-                        : panel,
+                Container(
+                  color: pal.pc,
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                  child: Row(
+                    children: [
+                      Icon(Icons.visibility_rounded, color: pal.p2, size: 20),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text('You can look, but not click yet.', style: TextStyle(color: pal.ink)),
+                      ),
+                      const SizedBox(width: 8),
+                      Btn('Turn on control', small: true, onTap: () => _askControl(s)),
+                    ],
                   ),
                 ),
+                Expanded(child: body),
               ],
             ),
     );
+  }
+
+  Future<void> _askControl(MirrorSession s) async {
+    if (s is! PhoneShare) return;
+    try {
+      await s.askControl();
+      if (mounted) snack(context, 'Look at the phone: it shows the switch');
+    } catch (e) {
+      if (mounted) snack(context, '$e');
+    }
   }
 }
 
@@ -503,7 +641,7 @@ class _FullScreenMirrorState extends State<FullScreenMirror> {
       (Icons.arrow_back_rounded, 'Back', s.back),
       (Icons.circle_outlined, 'Home', s.home),
       (Icons.crop_square_rounded, 'Recents', s.recents),
-      (Icons.screen_rotation_rounded, 'Rotate', s.rotate),
+      if (s.overAdb) (Icons.screen_rotation_rounded, 'Rotate', s.rotate),
       (Icons.keyboard_rounded, 'Keyboard: just type', () {}),
       if (widget.asWindow != null) (Icons.open_in_new_rounded, 'Open as a window', widget.asWindow!),
       (Icons.fullscreen_exit_rounded, 'Exit full screen (Esc)', exit),

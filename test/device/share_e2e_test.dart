@@ -1,0 +1,234 @@
+// Screen sharing without developer options, with the real app on an Android emulator: Android's
+// own prompt, the picture, turning, a broken connection, control, and stopping. Pictures and
+// the video land in SHOTS. Run with:
+//
+//   FL_E2E_SERIAL=emulator-5554 SHOTS=out/shots flutter test test/device/share_e2e_test.dart
+//
+// adb only plays the person's finger here; the app itself never uses it.
+@Tags(['device'])
+library;
+
+import 'dart:async';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:fluidlink/core/engine.dart';
+import 'package:fluidlink/mirror/phone_share.dart';
+import 'package:path/path.dart' as p;
+
+final serial = Platform.environment['FL_E2E_SERIAL'];
+final shots = Platform.environment['SHOTS'] ?? 'out/shots';
+const pkg = 'io.github.lin8x.fluidlink';
+const hostPort = 18900;
+
+Future<String> adb(List<String> a) async {
+  final r = await Process.run('adb', ['-s', serial!, ...a]);
+  return '${r.stdout}${r.stderr}';
+}
+
+Future<String> sh(String c) => adb(['shell', c]);
+
+Future<void> waitFor(FutureOr<bool> Function() ok, String what, {Duration within = const Duration(seconds: 30)}) async {
+  final end = DateTime.now().add(within);
+  while (!await ok()) {
+    if (DateTime.now().isAfter(end)) {
+      await shot('failed');
+      throw TimeoutException('waited too long: $what');
+    }
+    await Future.delayed(const Duration(milliseconds: 250));
+  }
+}
+
+Future<void> shot(String name) async {
+  await Directory(shots).create(recursive: true);
+  final r = await Process.run('adb', ['-s', serial!, 'exec-out', 'screencap', '-p'], stdoutEncoding: null);
+  await File(p.join(shots, '$name.png')).writeAsBytes(r.stdout as List<int>);
+}
+
+Future<String> tree() async {
+  await sh('uiautomator dump /sdcard/ui.xml');
+  return sh('cat /sdcard/ui.xml');
+}
+
+/// Presses the first of [texts] on the screen like a finger that moves a little.
+Future<bool> press(List<String> texts) async {
+  final xml = await tree();
+  for (final t in texts) {
+    final m = RegExp('(?:text|content-desc)="${RegExp.escape(t)}[^"]*"[^>]*bounds="\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]"', caseSensitive: false).firstMatch(xml);
+    if (m == null) continue;
+    final x = (int.parse(m[1]!) + int.parse(m[3]!)) ~/ 2, y = (int.parse(m[2]!) + int.parse(m[4]!)) ~/ 2;
+    await sh('input swipe $x $y ${x + 3} ${y + 3} 70');
+    return true;
+  }
+  return false;
+}
+
+Future<void> pressWhenThere(List<String> texts) => waitFor(() => press(texts), 'a button: $texts');
+
+Future<String> front() async => (await sh('dumpsys activity activities')).split('\n').where((l) => l.contains('ResumedActivity')).join(' ');
+
+void main() {
+  if (serial == null) {
+    test('screen sharing end-to-end (set FL_E2E_SERIAL to run)', () {}, skip: 'no device');
+    return;
+  }
+
+  test('share, look, control and stop', () async {
+    HttpOverrides.global = null;
+    await sh('pm grant $pkg android.permission.POST_NOTIFICATIONS');
+    await sh('settings put system accelerometer_rotation 0');
+    await sh('settings put system user_rotation 0');
+    await adb(['forward', 'tcp:47830', 'tcp:47830']);
+    await adb(['reverse', 'tcp:$hostPort', 'tcp:$hostPort']);
+    await sh('am start -n $pkg/.MainActivity');
+    await Future.delayed(const Duration(seconds: 6));
+    final tmp = await Directory.systemTemp.createTemp('fl-share');
+    final pc = Engine();
+    await pc.init(stateDir: p.join(tmp.path, 'state'), firstPort: hostPort);
+    final at = pc.pair(host: '127.0.0.1', port: 47830, name: 'phone');
+    await waitFor(() => at.status == 'waiting' || at.status == 'failed', 'pairing');
+    expect(at.status, 'waiting', reason: at.error);
+    await pressWhenThere(['Yes, they match']);
+    await pressWhenThere(['Approve and connect']);
+    await waitFor(() => at.status != 'waiting', 'approval');
+    expect(at.status, 'approved', reason: at.error);
+    final c = pc.conns[at.peer!.id]!;
+    c.peer.addresses
+      ..clear()
+      ..add('127.0.0.1');
+    c.poke();
+    await waitFor(() => c.online, 'online');
+    expect(c.can('screenShare'), isTrue);
+
+    PhoneShare? s;
+    pc.onScreen = (_, e) => s?.onPhone(e);
+    final video = BytesBuilder();
+    var sizes = 0; // H.264 parameter sets seen: one for each start of the encoder
+    Future<Socket> player(PhoneShare x) async {
+      await waitFor(() => x.videoUrl != null, 'player port');
+      final u = Uri.parse(x.videoUrl!.replaceFirst('tcp://', 'http://'));
+      final k = await Socket.connect(u.host, u.port);
+      k.listen((d) {
+        video.add(d);
+        for (var i = 0; i + 4 < d.length; i++) {
+          if (d[i] == 0 && d[i + 1] == 0 && d[i + 2] == 0 && d[i + 3] == 1 && d[i + 4] & 0x1f == 7) sizes++;
+        }
+      }, onError: (_) {});
+      return k;
+    }
+
+    // 1. FluidLink isn't open on the phone: a notification asks.
+    await sh('input keyevent 3');
+    await Future.delayed(const Duration(seconds: 2));
+    s = PhoneShare.to(c, maxSize: 1280);
+    unawaited(s.start());
+    await Future.delayed(const Duration(seconds: 2));
+    await shot('1-notification');
+    await sh('cmd statusbar expand-notifications');
+    await Future.delayed(const Duration(seconds: 2));
+    await shot('2-shade');
+    await pressWhenThere(['Show']);
+    await Future.delayed(const Duration(seconds: 3));
+    await shot('3-prompt');
+    await pressWhenThere(['Share screen', 'Start now', 'Start']);
+    await waitFor(() => s!.status != 'starting', 'the picture');
+    expect(s.status, 'live', reason: s.endedWhy);
+    expect(s.control, isFalse);
+    final k = await player(s);
+    await waitFor(() => video.length > 3000, 'video');
+    expect(sizes, greaterThan(0));
+
+    // 2. The page about control shows by itself, once. Turn the switch on by hand.
+    await Future.delayed(const Duration(seconds: 3));
+    await shot('4-control-page');
+    await pressWhenThere(['Open the switch']);
+    await Future.delayed(const Duration(seconds: 3));
+    await shot('5-accessibility');
+    await pressWhenThere(['FluidLink control']);
+    await Future.delayed(const Duration(seconds: 2));
+    await shot('6-switch');
+    await pressWhenThere(['Use FluidLink control', 'Use service', 'Off']);
+    await Future.delayed(const Duration(seconds: 2));
+    await shot('7-warning');
+    await pressWhenThere(['Allow', 'OK']);
+    await waitFor(() => s!.control, 'the computer hears that control is on');
+    await Future.delayed(const Duration(seconds: 2));
+    await shot('8-control-on');
+
+    // 3. Control: open settings' search from here, type, and tap.
+    final size = RegExp(r'(\d+)x(\d+)').allMatches(await sh('wm size')).last;
+    s.videoW = int.parse(size[1]!);
+    s.videoH = int.parse(size[2]!);
+    await sh('am start -a android.settings.APP_SEARCH_SETTINGS');
+    await Future.delayed(const Duration(seconds: 5));
+    final tapAt = (s.videoW / 2, s.videoH * .08);
+    s.touch(0, tapAt.$1, tapAt.$2);
+    s.touch(1, tapAt.$1, tapAt.$2);
+    await Future.delayed(const Duration(seconds: 2));
+    s.text('batteryx');
+    s.key(67); // Backspace
+    await Future.delayed(const Duration(seconds: 4));
+    await shot('9-typed');
+    expect(await tree(), contains('battery'));
+    // Reading the screen like that switches accessibility services off and on again.
+    await waitFor(() => s!.control, 'control again');
+    await Future.delayed(const Duration(seconds: 2));
+    s.home();
+    await waitFor(() async => RegExp('launcher', caseSensitive: false).hasMatch(await front()), 'Home');
+
+    // A drag from the middle upwards, sent live, opens the app drawer.
+    final before = video.length;
+    s.touch(0, s.videoW * .5, s.videoH * .7);
+    for (var i = 1; i <= 15; i++) {
+      await Future.delayed(const Duration(milliseconds: 16));
+      s.touch(2, s.videoW * .5, s.videoH * (.7 - i * .035));
+    }
+    s.touch(1, s.videoW * .5, s.videoH * .17);
+    await Future.delayed(const Duration(seconds: 2));
+    await shot('10-drag');
+    expect(video.length, greaterThan(before));
+    s.scroll(s.videoW * .5, s.videoH * .5, 0, -3);
+    await Future.delayed(const Duration(seconds: 1));
+    s.back();
+    await Future.delayed(const Duration(seconds: 1));
+
+    // 4. Turning the phone starts the picture again at the new shape.
+    await sh('am start -a android.settings.SETTINGS');
+    await Future.delayed(const Duration(seconds: 2));
+    var had = sizes;
+    await sh('settings put system user_rotation 1');
+    await waitFor(() => sizes > had, 'a new picture size after turning');
+    await sh('settings put system user_rotation 0');
+    await Future.delayed(const Duration(seconds: 3));
+
+    // 5. The connection breaks: it comes back without asking.
+    had = sizes;
+    c.drop();
+    c.poke();
+    await waitFor(() => sizes > had && s!.status == 'live', 'the picture after a broken connection');
+    await sh('input keyevent 3');
+    await Future.delayed(const Duration(seconds: 2));
+    await File(p.join(shots, 'video.h264')).writeAsBytes(video.toBytes());
+
+    // 6. The next time is just one prompt, straight away.
+    await s.stop();
+    await waitFor(() async => (await c.get('/v1/screen') as Map)['sharing'] == false, 'stopped');
+    k.destroy();
+    await Future.delayed(const Duration(seconds: 1));
+    s = PhoneShare.to(c);
+    unawaited(s.start());
+    await Future.delayed(const Duration(seconds: 3));
+    await shot('11-second-time');
+    await pressWhenThere(['Share screen', 'Start now', 'Start']);
+    await waitFor(() => s!.status == 'live', 'the second share');
+
+    // 7. The phone's screen goes off: sharing ends and says why.
+    await sh('input keyevent 223');
+    await waitFor(() => s!.status == 'ended', 'the end after locking');
+    await waitFor(() => s!.endedWhy != null, 'the reason');
+    expect(s.endedWhy, contains('locked'));
+    expect((await c.get('/v1/screen') as Map)['sharing'], isFalse);
+    pc.dispose();
+  }, timeout: const Timeout(Duration(minutes: 8)));
+}

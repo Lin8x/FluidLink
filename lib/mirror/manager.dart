@@ -10,6 +10,7 @@ import 'package:path_provider/path_provider.dart';
 import '../core/engine.dart';
 import '../core/store.dart';
 import 'adb.dart';
+import 'phone_share.dart';
 import 'scrcpy.dart';
 
 /// Where a device's screen is reachable over adb, or why it isn't.
@@ -19,7 +20,21 @@ enum AdbState { noTools, noDevice, unauthorized, ready }
 /// screen or one of its apps in a window of its own.
 class Mirrors extends ChangeNotifier {
   final Engine engine;
-  Mirrors(this.engine);
+  Mirrors(this.engine) {
+    engine.onScreen = (c, e) {
+      if (e['type'] == 'screenOffer') {
+        // "Share my screen" was pressed on the phone.
+        unawaited(startShare(c));
+        onOffer?.call(c);
+        return;
+      }
+      final s = sessions[c.peer.id];
+      if (s is PhoneShare) s.onPhone(e);
+    };
+  }
+
+  /// A phone started sharing by itself: show it.
+  void Function(PeerConn c)? onOffer;
 
   List<AdbDevice> devices = [];
   bool hasTools = false;
@@ -115,6 +130,32 @@ class Mirrors extends ChangeNotifier {
     await s.start();
     notifyListeners();
     return s;
+  }
+
+  /// Shows [c]'s screen without adb: the phone asks the person there, then it starts.
+  Future<void> startShare(PeerConn c) async {
+    final old = sessions[c.peer.id];
+    if (old is PhoneShare && old.status != 'ended') return;
+    await old?.stop();
+    final (size, rate, fps) = _quality();
+    final s = PhoneShare.to(c, maxSize: size, bitRate: rate, maxFps: fps, stayAwake: engine.settings.keepAwake);
+    s.addListener(notifyListeners);
+    sessions[c.peer.id] = s;
+    notifyListeners();
+    await s.start();
+  }
+
+  /// Moves the shared screen into its own window, without asking on the phone again.
+  Future<void> moveToWindow(PeerConn c) async {
+    final s = sessions[c.peer.id];
+    if (s is PhoneShare) {
+      await s.leave();
+      sessions.remove(c.peer.id);
+      notifyListeners();
+    } else {
+      await stop(c);
+    }
+    await openWindow(c.peer, label: c.peer.name);
   }
 
   Future<void> stop(PeerConn c) async {

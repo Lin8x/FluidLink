@@ -8,8 +8,7 @@
   "commit": "2e2336e",
   "sources": [
     "lib/ui/screen.dart",
-    "lib/mirror/manager.dart",
-    "lib/mirror/mirror_view.dart"
+    "lib/ui/share_phone.dart"
   ],
   "screens": [
     "Computer: start, waiting for the phone, live (look only, and with control), stopped, apps in their own windows",
@@ -21,7 +20,8 @@
     "Android asks before every sharing session and stops it when the phone locks. An app can't skip that.",
     "The restricted setting step only shows when Android blocks the switch. It still has to be tried on GrapheneOS.",
     "Phone apps in their own windows, and viewing a locked phone, still need developer options, so today's setup stays for those.",
-    "Approved by Dan on 2026-12-29 (draft 1)."
+    "Approved by Dan on 2026-12-29 (draft 1).",
+    "Built 2026-12-29. Added while building: \"Try the switch again\", because FluidLink can't tell whether Android blocked the switch."
   ],
   "superseded_by": null
 }

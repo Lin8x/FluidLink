@@ -7,6 +7,7 @@ import 'package:path/path.dart' as p;
 
 import 'clip.dart';
 import 'native.dart';
+import 'screen_host.dart';
 import 'server.dart';
 import 'store.dart';
 import 'util.dart';
@@ -33,6 +34,9 @@ class Host {
   /// Its addresses on this network and any VPN, so linked devices can find it there later.
   Future<List<String>> Function()? addresses;
 
+  /// This phone's screen, shared with one linked device at a time.
+  late final ScreenHost screen = ScreenHost(this);
+
   Host(this.store, this.peerOf);
 
   Perms _perms(Req r) => store.peers[peerOf(r)]?.perms ?? Perms(photos: false, files: false, notifications: false, messages: false, clipboard: false, tools: false);
@@ -46,7 +50,7 @@ class Host {
     'photos',
     'clipboard',
     'tools',
-    if (Platform.isAndroid) ...['notifications', 'messages', 'apps', 'screen'],
+    if (Platform.isAndroid) ...['notifications', 'messages', 'apps', 'screen', 'screenShare'],
   ];
 
   Future<void> init() async {
@@ -73,6 +77,8 @@ class Host {
         events.add('photo', e);
       case 'battery':
         events.add('battery', e);
+      case 'screen':
+        screen.onNative(e);
       case 'sendClip':
         onSendClip?.call(e);
     }
@@ -89,12 +95,15 @@ class Host {
       final after = int.tryParse(r.q['after'] ?? '') ?? 0;
       final perms = _perms(r);
       final list = await events.since(after);
-      bool ok(Map e) => switch (e['type']) {
-        'notif' || 'notifGone' => perms.notifications && store.settings.mirrorNotifications && !perms.mutedApps.contains(e['pkg']),
-        'sms' => perms.messages,
-        'photo' => perms.photos,
-        _ => true,
-      };
+      final me = peerOf(r);
+      bool ok(Map e) =>
+          (e['for'] == null || e['for'] == me) &&
+          switch (e['type']) {
+            'notif' || 'notifGone' => perms.notifications && store.settings.mirrorNotifications && !perms.mutedApps.contains(e['pkg']),
+            'sms' => perms.messages,
+            'photo' => perms.photos,
+            _ => true,
+          };
       return JsonRes({'last': events.last, 'events': list.where(ok).toList()});
     });
 
@@ -222,6 +231,8 @@ class Host {
       await Native.call('smsSend', {'to': to, 'text': text});
       return const JsonRes({'ok': true});
     });
+
+    screen.mount(s);
 
     // Clipboard
     s.route('GET', '/v1/clip', (r) async {

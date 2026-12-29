@@ -6,11 +6,13 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:window_manager/legacy.dart';
 
+import '../core/client.dart';
 import '../core/store.dart';
 import '../ui/layout.dart';
 import '../ui/theme.dart';
 import 'adb.dart';
 import 'mirror_view.dart';
+import 'phone_share.dart';
 import 'scrcpy.dart';
 
 /// A device's whole screen, or one of its apps, in a window of its own. FluidLink starts
@@ -50,25 +52,33 @@ class _MirrorWindowAppState extends State<MirrorWindowApp> with WindowListener {
       await windowManager.setTitle(name);
       final devs = await Adb.devices();
       final d = devs.where((x) => x.serial == peer.adbSerial && x.ready).firstOrNull ?? (devs.where((x) => x.ready).length == 1 ? devs.firstWhere((x) => x.ready) : null);
-      if (d == null) throw AdbError('${peer.name} isn’t connected for screen sharing. Open FluidLink › Screen to connect it.');
+      if (d == null && widget.app != null) throw AdbError('${peer.name} isn’t set up for apps in their own windows. Open FluidLink › Screen to set it up.');
       final q = store.settings.quality;
-      final s = MirrorSession(
-        serial: d.serial,
-        target: widget.app == null ? const MirrorTarget.screen() : MirrorTarget.app(widget.app, width: 1080, height: 1920, dpi: 400),
-        maxSize: q == 'sharp'
-            ? 2560
-            : q == 'smooth'
-            ? 1280
-            : q == 'saver'
-            ? 960
-            : 1920,
-        bitRate: q == 'sharp'
-            ? 16000000
-            : q == 'saver'
-            ? 2000000
-            : 8000000,
-        stayAwake: store.settings.keepAwake,
-      );
+      final size = switch (q) {
+        'sharp' => 2560,
+        'smooth' => 1280,
+        'saver' => 960,
+        _ => 1920,
+      };
+      final rate = switch (q) {
+        'sharp' => 16000000,
+        'saver' => 2000000,
+        _ => 8000000,
+      };
+      final MirrorSession s;
+      if (d == null) {
+        // Without developer options: the phone asks, unless it is already sharing with us.
+        s = PhoneShare(connect: () => reachPeer(store, peer), maxSize: size, bitRate: rate, stayAwake: store.settings.keepAwake);
+        _poll = Timer.periodic(const Duration(seconds: 3), (_) => _state(peer, s as PhoneShare));
+      } else {
+        s = MirrorSession(
+          serial: d.serial,
+          target: widget.app == null ? const MirrorTarget.screen() : MirrorTarget.app(widget.app, width: 1080, height: 1920, dpi: 400),
+          maxSize: size,
+          bitRate: rate,
+          stayAwake: store.settings.keepAwake,
+        );
+      }
       s.onPhoneClipboard = (t) => Clipboard.setData(ClipboardData(text: t));
       s.addListener(() {
         if (mounted) setState(() {});
@@ -79,6 +89,26 @@ class _MirrorWindowAppState extends State<MirrorWindowApp> with WindowListener {
       if (widget.app != null) onWindowResized();
     } catch (e) {
       setState(() => error = '$e');
+    }
+  }
+
+  Timer? _poll;
+  PeerClient? _ask;
+  bool _asking = false;
+
+  /// This window doesn't get the phone's events, so it asks whether control was switched on.
+  Future<void> _state(Peer peer, PhoneShare s) async {
+    if (s.status == 'ended') return _poll?.cancel();
+    if (s.status != 'live' || _asking) return;
+    _asking = true;
+    try {
+      final cl = _ask ??= await reachPeer(store, peer);
+      s.onPhone(await cl.get('/v1/screen') as Map);
+    } catch (_) {
+      _ask?.close();
+      _ask = null;
+    } finally {
+      _asking = false;
     }
   }
 
@@ -116,6 +146,8 @@ class _MirrorWindowAppState extends State<MirrorWindowApp> with WindowListener {
   @override
   void dispose() {
     windowManager.removeListener(this);
+    _poll?.cancel();
+    _ask?.close();
     session?.stop();
     super.dispose();
   }
@@ -167,7 +199,8 @@ class _MirrorWindowAppState extends State<MirrorWindowApp> with WindowListener {
                               (Icons.arrow_back_rounded, 'Back', s.back),
                               (Icons.circle_outlined, 'Home', s.home),
                               (Icons.crop_square_rounded, 'Recents', s.recents),
-                              (Icons.screen_rotation_rounded, 'Rotate', s.rotate),
+                              if (s.overAdb) (Icons.screen_rotation_rounded, 'Rotate', s.rotate),
+                              if (!s.canControl && s is PhoneShare && s.status == 'live') (Icons.touch_app_rounded, 'Turn on control on the phone', () => unawaited(s.askControl().catchError((_) {}))),
                               (Icons.fullscreen_rounded, 'Full screen (F11)', _toggleFull),
                             ])
                               IconButton(

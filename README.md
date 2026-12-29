@@ -47,8 +47,8 @@ window gets the phone layout, a wide one the full sidebar, on any system.
 
 ## Features
 
-- **Screen:** see and control an Android phone or tablet, by USB cable or wireless debugging. Click, scroll and type; Ctrl+V pastes from the computer and Ctrl+C copies back. Full screen (F11) with a small floating toolbar.
-- **The phone as an app:** open its whole screen, or any one of its apps, in a resizable window that keeps the phone's shape. Each app runs on its own virtual screen (Android 10+), so the phone stays free. Add any of them to your app menu and desktop, then pin them like native apps.
+- **Screen:** see and control an Android phone or tablet, without developer options: press Start and agree on the phone. Click, scroll and type; Ctrl+V pastes from the computer and Ctrl+C copies back. Full screen (F11) with a small floating toolbar.
+- **The phone as an app:** open its whole screen, or any one of its apps, in a resizable window that keeps the phone's shape. Each app runs on its own virtual screen (Android 10+), so the phone stays free. Apps in their own windows need a one-time setup with developer options. Add any of them to your app menu and desktop, then pin them like native apps.
 - **Photos:** a live grid (new photos show up within seconds), open any photo in the editor you choose with the edit saved back to the phone as a new version, save to the computer, move, and delete with undo.
 - **Files:** the phone's storage and your computer side by side; drag and drop both ways, open a file in your own app and its saves go back to the phone, edit text files in place, copy, move, rename, and delete with undo.
 - **Notifications:** see the phone's notifications on the computer and reply from there.
@@ -163,13 +163,15 @@ devices apart; use the main network. Over the internet, use a VPN and link by ad
 
 ## Screen sharing
 
-Showing and controlling the phone's screen uses Android's own debugging bridge (adb) and the
-open-source [scrcpy](https://github.com/Genymobile/scrcpy) server. You set it up once:
+1. On the computer, open **Screen** and press **Start**.
+2. On the phone, tap **Show**, then **Share screen**. Android asks this every time, and sharing stops when the phone locks.
+3. The first time, the phone offers to let the computer click and type too. That is one switch in Android's accessibility settings, **FluidLink control**. If Android says "Restricted setting", FluidLink shows the two taps that allow it.
 
-1. On the phone: **Settings › About phone ›** tap **Build number** 7 times.
-2. **Wireless (Android 11+):** **Developer options › Wireless debugging** on, then **Pair device with pairing code**, and type the address and code into FluidLink's **Screen** page.
-   **USB:** **Developer options › USB debugging** on, plug the phone in, and allow the computer.
-3. FluidLink offers to download Google's Android platform tools (about 7 MB) into its own folder if adb isn't installed.
+You can also start it on the phone: **Screen › Share my screen**.
+
+**Apps in their own windows**, and seeing the phone while it's locked, need Android's developer
+options, its debugging bridge (adb) and the open-source [scrcpy](https://github.com/Genymobile/scrcpy)
+server. FluidLink shows the steps under **Screen › Apps in their own windows**.
 
 Click and scroll to use the phone; right-click is Back. Your keyboard types on the phone. Press F11
 for full screen.
@@ -205,7 +207,7 @@ the check's result in **Settings › About and updates**.
 - No account, no cloud, no telemetry. Update checks only ask GitHub for the list of releases.
 - Each device makes its own key and certificate. Linking checks a 6-digit code that a device in the middle can't match (one side commits to its random number first). After that every connection is TLS with the other device's certificate pinned; a changed certificate is refused until you link again.
 - Each linked device has its own secret, compared in constant time. Linking requests are rate-limited and expire.
-- The phone decides what each computer can use, and Android's own prompts guard the screen (debugging), notifications and texts.
+- The phone decides what each computer can use, and Android's own prompts guard the screen (it asks every time), notifications and texts.
 - Deletes from a computer go to FluidLink's trash on the phone first and are kept for 30 days.
 
 - A tunnel only carries the encrypted connection; it can't read it or pretend to be your device.

@@ -335,7 +335,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 SwitchTile(
                   icon: Icons.mobile_off_rounded,
                   title: 'Turn the phone’s screen off while shown',
-                  sub: 'Saves its battery; you still see and use it here',
+                  sub: 'Only with developer options set up',
                   value: s.screenOffWhileMirroring,
                   onChanged: (v) {
                     s.screenOffWhileMirroring = v;
@@ -348,7 +348,7 @@ class _SettingsPageState extends State<SettingsPage> {
                   future: Adb.find(),
                   builder: (c, snap) => Tile(
                     icon: Icons.terminal_rounded,
-                    title: 'Android platform tools (adb)',
+                    title: 'Android platform tools (adb), for apps in their own windows',
                     sub: snap.data ?? 'Not installed',
                     subLines: 2,
                     trailing: snap.data == null ? Btn('Download', small: true, onTap: mirrors.downloading ? null : mirrors.downloadTools) : null,
@@ -367,7 +367,7 @@ class _SettingsPageState extends State<SettingsPage> {
                   trailing: IconBtn(Icons.refresh_rounded, tip: 'Look again', onTap: mirrors.refresh),
                 ),
               ]),
-              const Mut('Screen sharing uses scrcpy’s server (Apache-2.0) over Android’s debugging bridge. Nothing leaves your network.'),
+              const Mut('The phone’s screen comes over FluidLink’s own encrypted connection. Only apps in their own windows need adb, with scrcpy’s server (Apache-2.0).'),
             ],
           ),
         );

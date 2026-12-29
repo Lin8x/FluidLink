@@ -61,6 +61,15 @@ class MirrorSession extends ChangeNotifier {
   /// Size of the video frames, from the player. Touches are sent in these coordinates.
   int videoW = 0, videoH = 0;
 
+  /// Whether clicks and keys reach the device. Always, over adb.
+  bool get canControl => true;
+
+  /// Uses scrcpy over adb, which can also turn the screen off and rotate it.
+  bool get overAdb => true;
+
+  /// The person has to allow it on the device first.
+  bool waiting = false;
+
   /// Text the phone copied (sent from the phone's clipboard).
   void Function(String text)? onPhoneClipboard;
 
@@ -160,26 +169,14 @@ class MirrorSession extends ChangeNotifier {
         // The dummy byte, then any video already sent.
         if (d.length > 1) _bytes.add(d.sublist(1));
         _videoSub = sub;
-        sub.onData(_onVideo);
+        sub.onData(onVideo);
         sub.onDone(_onVideoDone);
       }
       _control = await Socket.connect('127.0.0.1', _fwdPort!);
       _control!.setOption(SocketOption.tcpNoDelay, true);
       _control!.listen(_onDeviceMessage, onDone: () {}, onError: (_) {});
 
-      _relay = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
-      _relay!.listen((c) {
-        if (_player != null) {
-          c.destroy();
-          return;
-        }
-        _player = c;
-        c.setOption(SocketOption.tcpNoDelay, true);
-        final pending = _bytes.takeBytes();
-        if (pending.isNotEmpty) c.add(pending);
-        c.listen((_) {}, onDone: () => _player = null, onError: (_) => _player = null);
-      });
-      videoUrl = 'tcp://127.0.0.1:${_relay!.port}';
+      await openPlayer();
       status = 'live';
       if (target.app != null) startApp(target.app!);
       if (screenOff) setScreenPower(false);
@@ -193,9 +190,32 @@ class MirrorSession extends ChangeNotifier {
     }
   }
 
+  /// The local port the video player reads the picture from.
+  Future<void> openPlayer() async {
+    _relay = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+    _relay!.listen((c) {
+      if (_player != null) {
+        c.destroy();
+        return;
+      }
+      _player = c;
+      c.setOption(SocketOption.tcpNoDelay, true);
+      final pending = _bytes.takeBytes();
+      if (pending.isNotEmpty) c.add(pending);
+      c.listen((_) {}, onDone: () => _player = null, onError: (_) => _player = null);
+    });
+    videoUrl = 'tcp://127.0.0.1:${_relay!.port}';
+  }
+
+  void closePlayer() {
+    _player?.destroy();
+    unawaited(_relay?.close());
+  }
+
   StreamSubscription<Uint8List>? _videoSub;
 
-  void _onVideo(Uint8List d) {
+  /// A piece of the H.264 stream from the device.
+  void onVideo(Uint8List d) {
     bytesIn += d.length;
     final pl = _player;
     if (pl != null) {
@@ -262,7 +282,8 @@ class MirrorSession extends ChangeNotifier {
 
   // ------------------------------------------------------------------ input
 
-  void _send(Uint8List m) {
+  /// One control message to the device.
+  void send(Uint8List m) {
     try {
       _control?.add(m);
     } catch (_) {}
@@ -271,43 +292,43 @@ class MirrorSession extends ChangeNotifier {
   /// A touch or mouse event at ([x], [y]) in video pixels. [action]: 0 down, 1 up, 2 move.
   void touch(int action, double x, double y, {int pointer = -1, int buttons = 1, double pressure = 1}) {
     if (videoW == 0 || videoH == 0) return;
-    _send(touchMessage(action, x, y, videoW, videoH, pointer: pointer, buttons: buttons, pressure: pressure));
+    send(touchMessage(action, x, y, videoW, videoH, pointer: pointer, buttons: buttons, pressure: pressure));
   }
 
   void scroll(double x, double y, double dx, double dy) {
     if (videoW == 0 || videoH == 0) return;
-    _send(scrollMessage(x, y, videoW, videoH, dx, dy));
+    send(scrollMessage(x, y, videoW, videoH, dx, dy));
   }
 
   void key(int keycode, {int meta = 0}) {
-    _send(keyMessage(0, keycode, meta: meta));
-    _send(keyMessage(1, keycode, meta: meta));
+    send(keyMessage(0, keycode, meta: meta));
+    send(keyMessage(1, keycode, meta: meta));
   }
 
-  void keyAction(int action, int keycode, {int meta = 0, int repeat = 0}) => _send(keyMessage(action, keycode, meta: meta, repeat: repeat));
+  void keyAction(int action, int keycode, {int meta = 0, int repeat = 0}) => send(keyMessage(action, keycode, meta: meta, repeat: repeat));
 
   void text(String t) {
     // The server takes at most 300 characters per message.
     for (var i = 0; i < t.length; i += 280) {
-      _send(textMessage(t.substring(i, min(t.length, i + 280))));
+      send(textMessage(t.substring(i, min(t.length, i + 280))));
     }
   }
 
   /// Back, or turns the screen on when it's off.
   void back() {
-    _send(Uint8List.fromList([4, 0]));
-    _send(Uint8List.fromList([4, 1]));
+    send(Uint8List.fromList([4, 0]));
+    send(Uint8List.fromList([4, 1]));
   }
 
   void home() => key(AKey.home);
   void recents() => key(AKey.appSwitch);
-  void rotate() => _send(Uint8List.fromList([11]));
-  void notificationsPanel() => _send(Uint8List.fromList([5]));
-  void settingsPanel() => _send(Uint8List.fromList([6]));
-  void collapsePanels() => _send(Uint8List.fromList([7]));
-  void setScreenPower(bool on) => _send(Uint8List.fromList([10, on ? 1 : 0]));
-  void startApp(String pkg) => _send(startAppMessage(pkg));
-  void resizeDisplay(int w, int h) => _send(Uint8List.fromList([21, (w >> 8) & 0xff, w & 0xff, (h >> 8) & 0xff, h & 0xff]));
+  void rotate() => send(Uint8List.fromList([11]));
+  void notificationsPanel() => send(Uint8List.fromList([5]));
+  void settingsPanel() => send(Uint8List.fromList([6]));
+  void collapsePanels() => send(Uint8List.fromList([7]));
+  void setScreenPower(bool on) => send(Uint8List.fromList([10, on ? 1 : 0]));
+  void startApp(String pkg) => send(startAppMessage(pkg));
+  void resizeDisplay(int w, int h) => send(Uint8List.fromList([21, (w >> 8) & 0xff, w & 0xff, (h >> 8) & 0xff, h & 0xff]));
 
   /// Puts [text] on the phone's clipboard, and pastes it when [paste].
   void setClipboard(String text, {bool paste = false}) {
@@ -318,11 +339,11 @@ class MirrorSession extends ChangeNotifier {
       ..addByte(paste ? 1 : 0)
       ..add(_u32(t.length))
       ..add(t);
-    _send(b.toBytes());
+    send(b.toBytes());
   }
 
   /// Asks the phone to copy its selection, then send the clipboard.
-  void getClipboard({int copyKey = 1}) => _send(Uint8List.fromList([8, copyKey]));
+  void getClipboard({int copyKey = 1}) => send(Uint8List.fromList([8, copyKey]));
 
   Future<void> stop() async {
     if (status == 'ended' && _server == null) return;

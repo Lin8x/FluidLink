@@ -456,6 +456,7 @@ class PeerConn extends ChangeNotifier {
           'battery': {'level': e['level'], 'charging': e['charging']},
         };
     }
+    if (e['type'] == 'screen' || e['type'] == 'screenOffer') engine.onScreen?.call(this, e);
     _changes.add(e);
     if (_running) notifyListeners();
     engine.notifyListeners();
@@ -555,6 +556,9 @@ class Engine extends ChangeNotifier {
 
   /// Called when a linked device posts a notification (the app shows it natively).
   void Function(PeerConn c, RemoteNotif n)? onRemoteNotif;
+
+  /// A phone's screen: it offers to share, stopped, or control was switched on or off.
+  void Function(PeerConn c, Map e)? onScreen;
 
   /// Called when a linked device's clipboard changes (the app copies it here).
   void Function(Peer from, ClipItem item)? onClip;
@@ -823,6 +827,7 @@ class Engine extends ChangeNotifier {
     server.route('POST', '/v1/unlink', (r) async {
       final id = r.id!;
       store.peers.remove(id);
+      host.screen.forget(id);
       conns.remove(id)?.stop();
       gate.cut(id);
       await store.savePeers();
@@ -881,6 +886,7 @@ class Engine extends ChangeNotifier {
     final c = conns.remove(peer.id);
     // Cut it off here first; telling the other side can wait or fail.
     store.peers.remove(peer.id);
+    host.screen.forget(peer.id);
     gate.cut(peer.id);
     try {
       if (c != null && c.online) await c.client!.post('/v1/unlink', null, timeout: const Duration(seconds: 5));

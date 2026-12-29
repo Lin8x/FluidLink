@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="control_name">FluidLink control</string>
+    <string name="control_summary">Lets your linked computer tap and type</string>
+    <string name="control_description">Lets a linked computer tap, scroll and type on this phone while you share its screen. It does nothing while the screen isn’t shared.</string>
+</resources>

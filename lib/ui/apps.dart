@@ -11,7 +11,6 @@ import '../mirror/manager.dart';
 import 'layout.dart';
 import 'notifs.dart';
 import 'screen.dart';
-import 'shell.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -62,7 +61,7 @@ class _AppsPageState extends State<AppsPage> {
     final s = await mirrors.stateFor(c);
     if (!mounted) return;
     if (s != AdbState.ready) {
-      snack(context, 'Set up screen sharing first', action: 'Set up', onAction: () => shell.go(Place.screen));
+      snack(context, 'Apps in their own windows need a one-time setup', action: 'Set up', onAction: () => openAppWindowsSetup(c));
       return;
     }
     final rec = engine.settings.recentApps..remove(_key(c, pkg));

@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -111,7 +113,7 @@ class _ShellState extends State<Shell> {
     );
   }
 
-  bool _enabled(Place p, PeerConn? c) => p.cap == null || (c != null && (c.can(p.cap!) || (!c.online && _offlineCaps(c).contains(p.cap))));
+  bool _enabled(Place p, PeerConn? c) => p.cap == null || (p == Place.screen && Platform.isAndroid && c != null) || (c != null && (c.can(p.cap!) || (!c.online && _offlineCaps(c).contains(p.cap))));
 
   /// What a device can do when it's offline (so its pages still show "offline").
   List<String> _offlineCaps(PeerConn c) => c.peer.phoneLike ? ['screen', 'apps', 'photos', 'files', 'messages', 'tools'] : ['files', 'photos', 'tools'];

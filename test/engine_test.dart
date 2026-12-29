@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:fluidlink/core/client.dart';
 import 'package:fluidlink/core/clip.dart';
 import 'package:fluidlink/core/engine.dart';
+import 'package:fluidlink/mirror/phone_share.dart';
 import 'package:path/path.dart' as p;
 
 /// Two FluidLink devices on this machine, talking over real HTTPS.
@@ -209,5 +210,124 @@ void main() {
     final ok = await link(code: inv.code);
     expect(ok.status, 'approved');
     expect(b.invite, isNull);
+  });
+
+  group('screen sharing without developer options', () {
+    final calls = <String>[];
+    final typed = <int>[];
+    Socket? phone;
+
+    /// Stands in for Android: [answer] is what the person does with the prompt.
+    void android(Engine e, {bool answer = true, bool control = true}) {
+      final sock = p.join(tmp.path, 's.sock');
+      var sharing = false;
+      Map state([String why = '']) => {'type': 'screen', 'sharing': sharing, 'control': control, 'reason': why};
+      e.host.screen.fake = (m, a) async {
+        calls.add(m);
+        switch (m) {
+          case 'screenState':
+            return state();
+          case 'screenSocket':
+            return sock;
+          case 'screenAsk':
+            sharing = answer;
+            Timer(const Duration(milliseconds: 50), () => e.host.screen.onNative(state(answer ? '' : 'declined')));
+          case 'screenAttach':
+            final s = phone = await Socket.connect(InternetAddress(sock, type: InternetAddressType.unix), 0);
+            s.listen(typed.addAll, onError: (_) {});
+            s.add([0, 0, 0, 1, 0x67, 7]);
+          case 'screenStop':
+            sharing = false;
+            phone?.destroy();
+            e.host.screen.onNative(state('stopped'));
+        }
+        return null;
+      };
+    }
+
+    setUp(() {
+      calls.clear();
+      typed.clear();
+    });
+
+    Future<PeerConn> linked() async {
+      final at = await link();
+      final c = a.conns[at.peer!.id]!;
+      c.poke();
+      await waitFor(() => c.online);
+      return c;
+    }
+
+    test('the picture comes, clicks go back, and Stop ends it on the phone', () async {
+      final c = await linked();
+      android(b);
+      final s = PhoneShare.to(c);
+      await s.start();
+      expect(s.status, 'live');
+      expect(s.waiting, isFalse);
+      await waitFor(() => s.bytesIn >= 6);
+      expect(s.control, isTrue);
+      s.videoW = 100;
+      s.videoH = 200;
+      s.touch(0, 50, 100);
+      await waitFor(() => typed.length >= 32);
+      expect(typed.take(2), [2, 0]);
+      await s.stop();
+      await waitFor(() => !b.host.screen.sharing);
+      expect(b.host.screen.peer, isNull);
+    }, skip: Platform.isWindows);
+
+    test('a broken connection comes back without asking again', () async {
+      final c = await linked();
+      android(b);
+      final s = PhoneShare.to(c);
+      await s.start();
+      await waitFor(() => s.bytesIn >= 6);
+      c.drop();
+      c.poke();
+      await waitFor(() => s.bytesIn >= 12);
+      expect(s.status, 'live');
+      expect(calls.where((m) => m == 'screenAsk'), hasLength(1));
+      await s.stop();
+    }, skip: Platform.isWindows);
+
+    test('No on the phone, and nobody else gets the picture', () async {
+      final c = await linked();
+      android(b, answer: false);
+      final s = PhoneShare.to(c);
+      await s.start();
+      expect(s.status, 'ended');
+      expect(s.endedWhy, 'The phone said no');
+      expect(s.bytesIn, 0);
+      await expectLater(c.post('/v1/screen/copy', {}), throwsA(isA<PeerError>()));
+    }, skip: Platform.isWindows);
+
+    test('unlinking on the phone ends the share', () async {
+      final c = await linked();
+      android(b);
+      final s = PhoneShare.to(c);
+      await s.start();
+      expect(b.host.screen.sharing, isTrue);
+      await b.unlink(b.store.peers[a.me.id]!);
+      await waitFor(() => !b.host.screen.sharing);
+      expect(calls, contains('screenStop'));
+      await s.stop();
+    }, skip: Platform.isWindows);
+
+    test('sharing from the phone tells only that computer', () async {
+      final c = await linked();
+      android(b);
+      final got = Completer<Map>();
+      a.onScreen = (_, e) {
+        if (e['type'] == 'screenOffer') got.complete(e);
+      };
+      await b.host.screen.offer(a.me.id);
+      expect((await got.future.timeout(const Duration(seconds: 10)))['for'], a.me.id);
+      final s = PhoneShare.to(c);
+      await s.start();
+      expect(s.status, 'live');
+      expect(calls.where((m) => m == 'screenAsk'), hasLength(1));
+      await s.stop();
+    }, skip: Platform.isWindows);
   });
 }

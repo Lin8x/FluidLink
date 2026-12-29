@@ -28,8 +28,9 @@ after 5 minutes and are limited to 10 a minute.
 
 ## Firewall
 
-Allow **TCP and UDP 47830** on private networks. Screen sharing uses adb: over USB nothing else is
-needed; wireless debugging uses the ports the phone shows on its Wireless debugging screen.
+Allow **TCP and UDP 47830** on private networks. Screen sharing uses the same connection.
+Only phone apps in their own windows use adb: over USB nothing else is needed; wireless debugging uses
+the ports the phone shows on its Wireless debugging screen.
 
 ## Step by step
 

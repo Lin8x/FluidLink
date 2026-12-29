@@ -54,7 +54,10 @@ class StreamRes extends Res {
   final Stream<List<int>> stream;
   final int? length;
   final String type;
-  const StreamRes(this.stream, {this.length, this.type = 'application/octet-stream'});
+
+  /// Sent on as it comes (the shared screen), not collected into bigger pieces.
+  final bool live;
+  const StreamRes(this.stream, {this.length, this.type = 'application/octet-stream', this.live = false});
 }
 
 class HttpError implements Exception {
@@ -162,7 +165,8 @@ class Server {
         out.headers.contentType = ContentType.parse(type);
         out.contentLength = bytes.length;
         out.add(bytes);
-      case StreamRes(:final stream, :final length, :final type):
+      case StreamRes(:final stream, :final length, :final type, :final live):
+        if (live) out.bufferOutput = false;
         out.headers.contentType = ContentType.parse(type);
         if (length != null) out.contentLength = length;
         await out.addStream(stream);

@@ -11,7 +11,9 @@ import 'package:fluidlink/mirror/adb.dart';
 import 'package:fluidlink/ui/away.dart';
 import 'package:fluidlink/ui/devices.dart';
 import 'package:fluidlink/ui/link.dart';
+import 'package:fluidlink/ui/screen.dart';
 import 'package:fluidlink/ui/security.dart';
+import 'package:fluidlink/ui/share_phone.dart';
 import 'package:fluidlink/ui/steps.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
@@ -79,6 +81,10 @@ void main() {
     'device': () => const DevicePage('p1'),
     'security': () => const SecurityPage(),
     'help': () => const HelpPage(),
+    'control': () => const ControlPage(),
+    'blocked': () => const ControlPage(blocked: true),
+    'share': () => Scaffold(body: SharePhone(conn: engine.conns['p1'] ?? PeerConn(engine, engine.store.peers['p1']!))),
+    'windows': () => AppWindowsPage(engine.conns['p1'] ?? PeerConn(engine, engine.store.peers['p1']!)),
   };
 
   for (final (shape, size) in [('phone', const Size(390, 844)), ('desktop', const Size(1280, 800)), ('short', const Size(700, 320))]) {

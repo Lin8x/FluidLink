@@ -7,7 +7,9 @@ import 'core/engine.dart';
 import 'core/updates.dart';
 import 'ui/layout.dart';
 import 'ui/link.dart';
+import 'ui/screen.dart';
 import 'ui/security.dart';
+import 'ui/share_phone.dart';
 import 'ui/shell.dart';
 import 'ui/theme.dart';
 
@@ -42,6 +44,12 @@ class _FluidAppState extends State<FluidApp> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     engine.addListener(_onEngine);
     clips.start();
+    PhonePages.start();
+    mirrors.onOffer = (c) {
+      engine.select(c.peer.id);
+      shell.go(Place.screen);
+      navKey.currentState?.popUntil((r) => r.isFirst);
+    };
     unawaited(updates.maybeCheck());
   }
 

@@ -14,7 +14,8 @@ parts are Kotlin in `android/app/src/main/kotlin/`.
 | `lib/core/native.dart` | The channel to Android (`Bridge.kt`): MediaStore, notification listener, SMS, clipboard, ringtone, media sessions, the connection service. |
 | `lib/core/discovery.dart`, `client.dart` | UDP discovery on port 47830; the pinned-certificate HTTPS client and the pairing code. |
 | `lib/core/updates.dart`, `pgp.dart` | In-app updates and the check of `SHA256SUMS.asc` against the release key (Ed25519). |
-| `lib/mirror/` | Screen sharing: `adb.dart`, `scrcpy.dart` (scrcpy server protocol: H.264 video, touch/keys/clipboard control), `mirror_view.dart` (libmpv through media_kit, input mapping), `window_app.dart` (a screen or app in its own window), `manager.dart` (finding the phone over adb, shortcuts). |
+| `lib/core/screen_host.dart` | The phone's side of screen sharing without developer options. |
+| `lib/mirror/` | Screen sharing: `phone_share.dart` (without adb), `adb.dart`, `scrcpy.dart` (scrcpy server protocol: H.264 video, touch/keys/clipboard control), `mirror_view.dart` (libmpv through media_kit, input mapping), `window_app.dart` (a screen or app in its own window), `manager.dart` (finding the phone over adb, shortcuts). |
 | `lib/ui/` | The screens, built from `mockups/app/`. `layout.dart` holds every breakpoint. |
 
 ## Layout
@@ -31,6 +32,19 @@ connected-device foreground service with the "FluidLink" notification) keeps it 
 devices are linked, so computers can reach the phone with its screen off.
 
 ## Screen sharing
+
+The phone's screen needs no adb. `GET /v1/screen/video` (`lib/core/screen_host.dart`) makes the phone
+ask the person with Android's own capture prompt (`ShareActivity.kt`), then streams raw H.264 from
+`ScreenService.kt` (MediaProjection and the hardware encoder) over the linked connection. Clicks and
+keys go back in one long `POST /v1/screen/input` as scrcpy control messages, which `ControlService.kt`,
+an accessibility service, carries out. Only the device the screen is shared with can send them. Inside
+the phone's app both go over a socket in its private folder. After a broken connection the computer has
+30 seconds to come back without a new prompt. `lib/mirror/phone_share.dart` is the computer's side;
+`scripts/test-share.sh` tries all of it on an emulator.
+
+### Apps in their own windows
+
+These, and a phone that is locked, still go over adb and scrcpy:
 
 The computer pushes the bundled scrcpy server (`assets/scrcpy/scrcpy-server`, v5.2) to the phone with
 adb and starts it with `raw_stream=true`. The video socket's H.264 goes to libmpv through a local
