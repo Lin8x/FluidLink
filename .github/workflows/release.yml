@@ -16,10 +16,10 @@ on:
         description: "Tag to release, like v0.1.0. Leave empty to only build."
         required: false
       mac_runner:
-        description: "Mac to build on. Use macos-26-intel when GitHub has no Apple silicon Mac free."
+        description: "Mac to build on. none: no macOS app in this release (also what a pushed tag does)."
         type: choice
-        options: [macos-latest, macos-26-intel]
-        default: macos-latest
+        options: [none, macos-latest, macos-26-intel]
+        default: none
 permissions:
   contents: read
 env:
@@ -95,7 +95,9 @@ jobs:
           path: out/*
           if-no-files-found: error
 
+  # Off for now unless a Mac is chosen: GitHub often has none free, which held up whole releases.
   macos:
+    if: inputs.mac_runner != '' && inputs.mac_runner != 'none'
     runs-on: ${{ inputs.mac_runner || 'macos-latest' }}
     steps:
       - uses: actions/checkout@v4
@@ -185,7 +187,8 @@ jobs:
 
   publish:
     needs: [linux, windows, macos, android]
-    if: github.event_name == 'push' || inputs.tag != ''
+    # A skipped macOS build is fine; a failed or cancelled build of any kind isn't.
+    if: ${{ !cancelled() && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') && (github.event_name == 'push' || inputs.tag != '') }}
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -220,6 +223,7 @@ jobs:
           cat docs/release-download-table.md | sed "s/{{VERSION}}/$v/g" >> notes.md
           mkdir out
           find files -type f -exec mv -t out {} +
+          [[ -f out/FluidLink-macOS.dmg ]] || sed -i -e '/^| macOS/d' -e "s/^The macOS app isn't notarized yet.* Windows may show/Windows may show/" notes.md
           # Update metadata for the in-app updater.
           python3 - "$v" > out/latest.json <<'PY'
           import json, os, sys

@@ -89,10 +89,10 @@ update; remove it in Settings › Apps or with `-Uninstall`.
 
 ### Mac
 
-[<img src="docs/images/get-github.svg" height="48" alt="Download the macOS disk image from GitHub">](https://github.com/Lin8x/FluidLink/releases/latest/download/FluidLink-macOS.dmg)
+[<img src="docs/images/get-github.svg" height="48" alt="Download the macOS disk image from GitHub">](https://github.com/Lin8x/FluidLink/releases/download/v0.2.0/FluidLink-macOS.dmg)
 [<img src="docs/images/get-command.svg" height="48" alt="Install with one Terminal command">](#mac)
 
-- Disk image (Apple silicon and Intel): [FluidLink-macOS.dmg](https://github.com/Lin8x/FluidLink/releases/latest/download/FluidLink-macOS.dmg)
+- Disk image (Apple silicon and Intel): [FluidLink-macOS.dmg](https://github.com/Lin8x/FluidLink/releases/download/v0.2.0/FluidLink-macOS.dmg)
 - One line in Terminal (checks the signature and checksum, installs into ~/Applications):
 
   ```bash
