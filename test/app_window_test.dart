@@ -21,10 +21,10 @@ void main() {
 
   test('knows whether the app is still on its screen', () {
     const out =
-        'Display #6 (activities from top to bottom):\n  * Task{1 #2 type=standard}\nDisplay #0 (activities from top to bottom):\n  * Task{3 #4 type=home}\nDisplay #7 (activities from top to bottom):\n';
+        'Display #6 (activities from top to bottom):\n  * Task{1 #2 type=standard}\n    * Hist  #0: ActivityRecord{1 u0 org.example.app/.Main t2}\nDisplay #0 (activities from top to bottom):\n  * Task{3 #4 type=home}\n    * Hist  #0: ActivityRecord{2 u0 org.example.home/.Home t4}\nDisplay #7 (activities from top to bottom):\n  * Task{5 #6 type=standard}\n';
     expect(
       [
-        for (final id in [6, 0, 7, 8]) MirrorSession.hasTask(out, id),
+        for (final id in [6, 0, 7, 8]) MirrorSession.hasPage(out, id),
       ],
       [true, true, false, false],
     );

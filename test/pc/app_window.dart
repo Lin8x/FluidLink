@@ -142,6 +142,7 @@ Future<void> main() async {
     for (var i = 0; i < 20 && !closed; i++) {
       await Future.delayed(const Duration(seconds: 1));
     }
+    if (!closed) stdout.writeln(await sh('dumpsys activity activities | grep -E "^Display #|[*] " | cut -c1-160'));
     if (!closed) throw StateError('the window noticed that the app was closed');
     await s.stop();
     await Future.delayed(const Duration(seconds: 3));

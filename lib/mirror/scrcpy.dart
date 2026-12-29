@@ -239,7 +239,7 @@ class MirrorSession extends ChangeNotifier {
       if (status != 'live') return;
       final bool there;
       try {
-        there = hasTask(await Adb.out(['shell', 'dumpsys activity activities | grep -E "^Display #|\\* Task[{]"'], serial: serial), id);
+        there = hasPage(await Adb.out(['shell', 'dumpsys activity activities | grep -E "^Display #|\\* Hist "'], serial: serial), id);
       } catch (_) {
         continue;
       }
@@ -252,14 +252,14 @@ class MirrorSession extends ChangeNotifier {
     }
   }
 
-  /// Whether an app is on screen [id], from the lines of `dumpsys activity activities`.
-  static bool hasTask(String out, int id) {
+  /// Whether an app has a page open on screen [id], from the lines of `dumpsys activity activities`.
+  static bool hasPage(String out, int id) {
     var here = false;
     for (final l in const LineSplitter().convert(out)) {
       final d = RegExp(r'^Display #(\d+)').firstMatch(l);
       if (d != null) {
         here = d[1] == '$id';
-      } else if (here && l.contains('* Task{')) {
+      } else if (here && l.contains('* Hist ')) {
         return true;
       }
     }
