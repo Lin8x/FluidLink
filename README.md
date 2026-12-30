@@ -27,17 +27,26 @@ and grab its photos, files, notifications and texts. No account, no cloud.
 
 </div>
 
-<p align="center"><img src="docs/images/screenshot-devices.png" width="860" alt="FluidLink on a computer, showing a linked phone and laptop (made-up devices)"></p>
+<p align="center">
+  <img src="docs/images/card-1.webp" width="32%" alt="Your phone, on your computer. See the battery, the screen and everything else in one window.">
+  <img src="docs/images/card-2.webp" width="32%" alt="Photos without the cable. Browse the phone's pictures from your desk.">
+  <img src="docs/images/card-3.webp" width="32%" alt="Drag files both ways. Your phone's storage sits next to your desktop.">
+  <br><sub>From the design mockup, with made-up devices and photos.</sub>
+</p>
 
-**Contents:** [Overview](#overview) · [Features](#features) · [Installation](#installation) ([Windows](#windows), [Mac](#mac), [Linux](#linux), [Android](#android)) · [Linking your devices](#linking-your-devices) · [Screen sharing](#screen-sharing) · [Updating and uninstalling](#updating-and-uninstalling) · [Verifying downloads](#verifying-downloads) · [Security and privacy](#security-and-privacy) · [Coming later](#coming-later) · [Building from source](#building-from-source) · [Documentation](#documentation) · [Contributing](#contributing) · [Security](#security) · [License](#license)
+**Contents:** [Overview](#overview) · [Features](#features) · [Installation](#installation) ([Windows](#windows), [Mac](#mac), [Linux](#linux), [Android](#android)) · [Linking your devices](#linking-your-devices) · [Screen sharing](#screen-sharing) · [Updating and uninstalling](#updating-and-uninstalling) · [Verifying downloads](#verifying-downloads) · [Security and privacy](#security-and-privacy) · [Coming later](#coming-later) · [Why I made this](#why-i-made-this) · [Building from source](#building-from-source) · [Documentation](#documentation) · [Contributing](#contributing) · [Security](#security) · [License](#license)
 
 ## Overview
 
-FluidLink puts your phone on your computer. Install it on both, link them once with a 6-digit
+You're working at your computer and your phone buzzes somewhere under the papers. You dig it out, unlock it, answer with your thumbs, and ten minutes later it buzzes again. If the same company made both your phone and your computer, they'd probably sort this out between them.
+
+FluidLink puts your Android phone on your computer, whoever made the computer. Install it on both, link them once with a 6-digit
 code, and from then on the computer can show the phone's screen and use it with the mouse and
 keyboard, open any phone app in a window of its own (pin it to your taskbar, Dock or panel),
 browse the phone's photos and files, see and answer notifications and texts, and share the
 clipboard. You can link several phones, tablets and computers.
+
+<p align="center"><img src="docs/images/screenshot-devices.png" width="860" alt="FluidLink on a computer, showing a linked phone and laptop (made-up devices)"></p>
 
 Devices talk directly over your Wi-Fi, a VPN like Tailscale, or a tunnel you set up for when you're
 out, over connections encrypted with TLS 1.3 and pinned to each device's own certificate. There's no account, no server and no tracking.
@@ -213,6 +222,22 @@ Not in 0.1.0, planned next: phone as webcam, hotspot, calls, touchpad and presen
 and controlling another computer, Linux and other computers as the "phone" side for screen view
 and notifications, dragging photos straight onto the desktop, package managers (Homebrew,
 Scoop, winget, Flathub, Snap, AUR, F-Droid), an RPM package, iOS and a web version.
+
+## Why I made this
+
+Phones and computers from the same company work together nicely, and that's a big part of why people keep buying both from it. I wanted the same thing with the phone and the computer I already had.
+
+In 2022 a man told Tim Cook that he couldn't send his mum certain videos, because he had an iPhone and she didn't, and asked if Apple would fix it. Cook's answer was ["Buy your mom an iPhone."](https://www.npr.org/2022/09/08/1121756012/iphone-android-text-message-green-blue-tim-cook) Apple had already talked about this in private. Years before, one of its executives [wrote in an email](https://www.theverge.com/2021/4/9/22375128/apple-imessage-android-eddy-cue-emails-epic-deposition) that putting iMessage on Android would make it easier for iPhone families to give their kids Android phones. The green bubble was a decision, and it sells iPhones.
+
+Samsung does its own version of this. It ran ads making fun of Apple for taking away the headphone jack, and when it took away its own, it [quietly took the ads down](https://appleinsider.com/articles/19/08/08/samsung-removes-ads-mocking-apple-after-removing-headphone-jack).
+
+After a while you see it everywhere. Your phone or your app won't do some ordinary thing, and you assume it must be hard. Usually it isn't. Somebody worked out that they'd make more money if you couldn't. That bothers me, because tech is the one place where a person with an idea can make almost anything, and most people only ever get to see the fences. You should have some of that freedom too.
+
+So I want there to be free, open source versions of the apps we use every day. They should be safe, with all the code out in the open so anyone can check it. You should be able to back them up, and they should feel good enough that you'd put them on your mum's phone. I build them with AI because that's the quickest way for me to get an app to that point, keep it free, and still add the things people ask for. If something is missing or broken, [tell me](https://github.com/Lin8x/FluidLink/issues).
+
+If you'd like to help me keep going, you can [support me on PayPal](https://paypal.me/parprogrammer) (@parprogrammer). The apps stay free either way.
+
+<br>
 
 ## Building from source
 
