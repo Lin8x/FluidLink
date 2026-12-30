@@ -71,22 +71,30 @@ class _MirrorWindowAppState extends State<MirrorWindowApp> with WindowListener {
         s = PhoneShare(connect: () => reachPeer(store, peer), maxSize: size, bitRate: rate, stayAwake: store.settings.keepAwake);
         _poll = Timer.periodic(const Duration(seconds: 3), (_) => _state(peer, s as PhoneShare));
       } else {
+        // The virtual screen starts at the window's size, and follows it from then on.
+        // A new window gets its real size only after a moment.
+        for (Size? was; widget.app != null && mounted && (_area == null || was != _area);) {
+          was = _area;
+          await Future.delayed(const Duration(milliseconds: 250));
+        }
+        if (!mounted) return;
+        final d0 = _sent = _wanted();
         s = MirrorSession(
           serial: d.serial,
-          target: widget.app == null ? const MirrorTarget.screen() : MirrorTarget.app(widget.app, width: 1080, height: 1920, dpi: 400),
+          target: widget.app == null ? const MirrorTarget.screen() : MirrorTarget.app(widget.app, width: d0.w, height: d0.h, dpi: d0.dpi),
           maxSize: size,
           bitRate: rate,
           stayAwake: store.settings.keepAwake,
         );
       }
+      s.onAppClosed = () => unawaited(s.stop().whenComplete(windowManager.close));
       s.onPhoneClipboard = (t) => Clipboard.setData(ClipboardData(text: t));
       s.addListener(() {
         if (mounted) setState(() {});
       });
       setState(() => session = s);
       await s.start();
-      // A virtual screen starts at the window's size.
-      if (widget.app != null) onWindowResized();
+      _follow();
     } catch (e) {
       setState(() => error = '$e');
     }
@@ -114,6 +122,8 @@ class _MirrorWindowAppState extends State<MirrorWindowApp> with WindowListener {
 
   /// Keeps the window the device's shape, and follows rotation.
   Future<void> _onSize(int w, int h) async {
+    // An app's screen follows the window. Following each other, both would keep changing.
+    if (widget.app != null) return;
     if (w == _w && h == _h) return;
     final first = _w == 0;
     _w = w;
@@ -127,17 +137,32 @@ class _MirrorWindowAppState extends State<MirrorWindowApp> with WindowListener {
     }
   }
 
+  Size? _area; // where the picture goes
+  ({int w, int h, int dpi})? _sent;
+
+  ({int w, int h, int dpi}) _wanted() {
+    final a = _area ?? const Size(420, 820);
+    return MirrorSession.displayFor(a.width, a.height, View.of(context).devicePixelRatio);
+  }
+
   /// An app on its own virtual screen follows the window's size.
-  @override
-  void onWindowResized() {
-    final s = session;
-    if (s == null || widget.app == null) return;
+  void _follow() {
+    if (widget.app == null) return;
     _resize?.cancel();
-    _resize = Timer(const Duration(milliseconds: 300), () async {
-      final size = await windowManager.getSize();
-      final ratio = MediaQueryData.fromView(View.of(context)).devicePixelRatio;
-      s.resizeDisplay((size.width * ratio).round() & ~7, (size.height * ratio).round() & ~7);
+    _resize = Timer(const Duration(milliseconds: 300), () {
+      final s = session;
+      if (!mounted || s == null || s.status != 'live') return;
+      final d = _wanted();
+      if (d.w == _sent?.w && d.h == _sent?.h) return;
+      _sent = d;
+      s.resizeDisplay(d.w, d.h);
     });
+  }
+
+  void _onArea(Size size) {
+    if (size == _area || size.isEmpty) return;
+    _area = size;
+    _follow();
   }
 
   @override
@@ -147,6 +172,7 @@ class _MirrorWindowAppState extends State<MirrorWindowApp> with WindowListener {
   void dispose() {
     windowManager.removeListener(this);
     _poll?.cancel();
+    _resize?.cancel();
     _ask?.close();
     session?.stop();
     super.dispose();
@@ -170,55 +196,64 @@ class _MirrorWindowAppState extends State<MirrorWindowApp> with WindowListener {
         theme: pal.theme(),
         home: Scaffold(
           backgroundColor: Colors.black,
-          body: error != null
-              ? Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Text(
-                      error!,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(color: Colors.white70),
-                    ),
-                  ),
-                )
-              : s == null
-              ? const Center(child: CircularProgressIndicator())
-              : Column(
-                  children: [
-                    Expanded(
-                      child: MirrorView(session: s, onSize: _onSize, onExit: full ? _toggleFull : null, onFullScreen: full ? null : _toggleFull),
-                    ),
-                    if (!full)
-                      Container(
-                        height: 40,
-                        color: const Color(0xFF111216),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            for (final (i, t, f) in <(IconData, String, VoidCallback)>[
-                              (Icons.arrow_back_rounded, 'Back', s.back),
-                              (Icons.circle_outlined, 'Home', s.home),
-                              (Icons.crop_square_rounded, 'Recents', s.recents),
-                              if (s.overAdb) (Icons.screen_rotation_rounded, 'Rotate', s.rotate),
-                              if (!s.canControl && s is PhoneShare && s.status == 'live') (Icons.touch_app_rounded, 'Turn on control on the phone', () => unawaited(s.askControl().catchError((_) {}))),
-                              (Icons.fullscreen_rounded, 'Full screen (F11)', _toggleFull),
-                            ])
-                              IconButton(
-                                tooltip: t,
-                                onPressed: f,
-                                iconSize: 20,
-                                icon: Icon(i, color: Colors.white70),
-                              ),
-                          ],
-                        ),
-                      ),
-                  ],
-                ),
+          body: LayoutBuilder(
+            builder: (_, box) {
+              _onArea(Size(box.maxWidth, box.maxHeight - (full ? 0 : _bar)));
+              return _body(s);
+            },
+          ),
         ),
         builder: (c, child) => AdaptiveLayout(child: child!),
       ),
     );
   }
+
+  static const _bar = 40.0;
+
+  Widget _body(MirrorSession? s) => error != null
+      ? Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Text(
+              error!,
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: Colors.white70),
+            ),
+          ),
+        )
+      : s == null
+      ? const Center(child: CircularProgressIndicator())
+      : Column(
+          children: [
+            Expanded(
+              child: MirrorView(session: s, onSize: _onSize, onExit: full ? _toggleFull : null, onFullScreen: full ? null : _toggleFull),
+            ),
+            if (!full)
+              Container(
+                height: _bar,
+                color: const Color(0xFF111216),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    for (final (i, t, f) in <(IconData, String, VoidCallback)>[
+                      (Icons.arrow_back_rounded, 'Back', s.back),
+                      if (widget.app == null) (Icons.circle_outlined, 'Home', s.home),
+                      if (widget.app == null) (Icons.crop_square_rounded, 'Recents', s.recents),
+                      if (s.overAdb && widget.app == null) (Icons.screen_rotation_rounded, 'Rotate', s.rotate),
+                      if (!s.canControl && s is PhoneShare && s.status == 'live') (Icons.touch_app_rounded, 'Turn on control on the phone', () => unawaited(s.askControl().catchError((_) {}))),
+                      (Icons.fullscreen_rounded, 'Full screen (F11)', _toggleFull),
+                    ])
+                      IconButton(
+                        tooltip: t,
+                        onPressed: f,
+                        iconSize: 20,
+                        icon: Icon(i, color: Colors.white70),
+                      ),
+                  ],
+                ),
+              ),
+          ],
+        );
 }
 
 extension on Store {

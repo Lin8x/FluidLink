@@ -26,6 +26,7 @@ class _AppsPageState extends State<AppsPage> {
   List<Map> apps = [];
   String? _for;
   bool loading = false;
+  bool windows = true; // set up for apps in their own windows
   String? error;
   String q = '';
   String filter = 'All';
@@ -33,6 +34,7 @@ class _AppsPageState extends State<AppsPage> {
   Future<void> _load(PeerConn c) async {
     _for = c.peer.id;
     setState(() => loading = true);
+    if (isDesktop) unawaited(_checkSetup(c));
     try {
       final r = await c.get('/v1/apps') as List;
       final l = List<Map>.from(r)..sort((a, b) => '${a['name']}'.toLowerCase().compareTo('${b['name']}'.toLowerCase()));
@@ -51,6 +53,43 @@ class _AppsPageState extends State<AppsPage> {
     }
   }
 
+  Future<bool> _checkSetup(PeerConn c) async {
+    final ok = await mirrors.stateFor(c) == AdbState.ready;
+    if (mounted && _for == c.peer.id && ok != windows) setState(() => windows = ok);
+    return ok;
+  }
+
+  /// Single apps need developer options on the phone; its whole screen doesn't.
+  void _needsSetup(PeerConn c, String name) => showSheet(
+    context,
+    (s) => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        SheetTitle('$name can’t open in its own window yet'),
+        Tile(
+          icon: Icons.smartphone_rounded,
+          title: 'Show the whole screen instead',
+          sub: '${c.peer.name} asks you to allow it, then you open $name there',
+          subLines: 2,
+          onTap: () {
+            Navigator.of(s).pop();
+            mirrors.openWindow(c.peer, label: c.peer.name);
+          },
+        ),
+        Tile(
+          icon: Icons.build_rounded,
+          title: 'Set up single app windows',
+          sub: 'Once, with developer options on the phone',
+          onTap: () {
+            Navigator.of(s).pop();
+            openAppWindowsSetup(c);
+          },
+        ),
+      ],
+    ),
+  );
+
   String _key(PeerConn c, String pkg) => '${c.peer.id}/$pkg';
 
   Future<void> _open(PeerConn c, String pkg, String name) async {
@@ -58,12 +97,9 @@ class _AppsPageState extends State<AppsPage> {
       snack(context, 'Apps open in windows on your computer');
       return;
     }
-    final s = await mirrors.stateFor(c);
+    final ok = await _checkSetup(c);
     if (!mounted) return;
-    if (s != AdbState.ready) {
-      snack(context, 'Apps in their own windows need a one-time setup', action: 'Set up', onAction: () => openAppWindowsSetup(c));
-      return;
-    }
+    if (!ok) return _needsSetup(c, name);
     final rec = engine.settings.recentApps..remove(_key(c, pkg));
     rec.insert(0, _key(c, pkg));
     if (rec.length > 12) rec.removeLast();
@@ -203,10 +239,17 @@ class _AppsPageState extends State<AppsPage> {
         key: const PageStorageKey('apps'),
         padding: pagePad(context),
         children: [
-          Note(
-            icon: Icons.open_in_new_rounded,
-            text: 'Apps open in their own windows next to your other apps, on their own virtual screen, so you can keep using the phone. Right-click one to add it to your app menu or desktop.',
-          ),
+          if (windows)
+            Note(
+              icon: Icons.open_in_new_rounded,
+              text: 'Apps open in their own windows next to your other apps, on their own virtual screen, so you can keep using the phone. Right-click one to add it to your app menu or desktop.',
+            )
+          else
+            Note(
+              icon: Icons.open_in_new_rounded,
+              text: 'Opening an app in its own window needs a one-time setup with developer options on the phone. The whole screen works without it.',
+              action: Btn.t('Set up', onTap: () => openAppWindowsSetup(c)),
+            ),
           const SizedBox(height: 12),
           Wrap(
             spacing: 8,

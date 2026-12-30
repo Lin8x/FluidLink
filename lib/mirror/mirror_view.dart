@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
@@ -81,6 +82,10 @@ class MirrorViewState extends State<MirrorView> {
           // media_kit opens every address through a playlist file, where the player refuses tcp://.
           // The only address here is FluidLink's own, on this computer.
           ('load-unsafe-playlists', 'yes'),
+          // For finding out why a picture doesn't show.
+          if (Platform.environment['FLUIDLINK_PLAYER_LOG'] case final String log) ...[('msg-level', 'all=v'), ('log-file', log)],
+          // media_kit's 5 seconds would end the video whenever the screen stands still that long.
+          ('network-timeout', '0'),
           ('profile', 'low-latency'),
           ('demuxer-lavf-format', 'h264'),
           ('demuxer-lavf-o', 'fflags=+nobuffer'),

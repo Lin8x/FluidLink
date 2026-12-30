@@ -75,3 +75,40 @@ class H264Tail {
     return front.length + head - at;
   }
 }
+
+/// Says "this picture is complete" in an H.264 stream. Without it a player waits for the start
+/// of the next picture, so the last one before a screen stands still would not show.
+const kPictureEnd = [0, 0, 0, 1, 9, 0xf0];
+
+/// Filler that every decoder skips, sent before anything else. The video player reads 32 KB
+/// before it starts, and a still, simple screen may never send that much.
+final kFiller = Uint8List(66 << 10)
+  ..fillRange(0, 66 << 10, 0xff)
+  ..setAll(0, [0, 0, 0, 1, 12])
+  ..last = 0x80;
+
+/// Takes scrcpy's packets apart (a 12-byte header before each: time and flags, then the size),
+/// and gives back the plain H.264 stream with [kPictureEnd] after every picture.
+class ScrcpyPackets {
+  var _b = Uint8List(0);
+
+  Uint8List add(Uint8List d) {
+    final b = _b.isEmpty
+        ? d
+        : (Uint8List(_b.length + d.length)
+            ..setAll(0, _b)
+            ..setAll(_b.length, d));
+    final out = BytesBuilder(copy: false);
+    var at = 0;
+    while (b.length - at >= 12) {
+      final size = ByteData.sublistView(b, at + 8, at + 12).getUint32(0);
+      if (b.length - at - 12 < size) break;
+      final config = b[at] & 0x40 != 0;
+      out.add(Uint8List.sublistView(b, at + 12, at + 12 + size));
+      if (!config) out.add(kPictureEnd);
+      at += 12 + size;
+    }
+    _b = Uint8List.fromList(Uint8List.sublistView(b, at));
+    return out.takeBytes();
+  }
+}
