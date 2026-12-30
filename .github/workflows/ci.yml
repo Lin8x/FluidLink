@@ -3,7 +3,7 @@ name: CI
 # screenshot tests at every window shape) and a Linux and Android build.
 on:
   push:
-    branches: [main]
+    branches: [main, 'claude/**']
 permissions:
   contents: read
 env:
