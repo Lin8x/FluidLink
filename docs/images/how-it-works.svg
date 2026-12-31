@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="450" viewBox="0 0 720 450" role="img" aria-label="A phone buzzes. Its message hops onto the computer, and a reply is typed there and sent.">
+<defs><filter id="sh" x="-20%" y="-30%" width="140%" height="170%"><feDropShadow dx="0" dy="5" stdDeviation="7" flood-color="#000" flood-opacity=".13"/></filter>
+<style>text{font-family:-apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif}.c{transform-box:fill-box;transform-origin:center}
+.bz{animation:bz 9s linear infinite;transform-box:fill-box;transform-origin:center}@keyframes bz{0%,4%{transform:none}5%{transform:rotate(-4deg)}6%{transform:rotate(4deg)}7%{transform:rotate(-4deg)}8%{transform:rotate(4deg)}9%{transform:rotate(-3deg)}10%,100%{transform:none}}
+.a1{animation:a1 9s ease-in-out infinite;}@keyframes a1{0%,10%{opacity:0;transform:translate(-260px,80px) scale(0.42)}12%{opacity:1;transform:translate(-260px,80px) scale(0.42)}26%,94%{opacity:1;transform:none}98%,100%{opacity:0;transform:none}}
+.a2{animation:a2 9s ease-out infinite;}@keyframes a2{0%,38%{opacity:0;transform:translateY(10px)}42%,94%{opacity:1;transform:none}98%,100%{opacity:0;transform:none}}
+.a3{animation:a3 9s ease-out infinite;}@keyframes a3{0%,48%{opacity:0;transform:translateY(10px)}52%,94%{opacity:1;transform:none}98%,100%{opacity:0;transform:none}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}</style></defs>
+<rect width="720" height="450" rx="32" fill="#f2f4f8"/>
+<text x="360" y="62" fill="#141820" font-size="35" font-weight="800" text-anchor="middle">Leave your phone where it is</text>
+<text x="360" y="98" fill="#5b6070" font-size="22" text-anchor="middle">Its messages come to your computer. Answer from there.</text>
+<rect x="310" y="136" width="330" height="226" rx="14" fill="#22262f" filter="url(#sh)"/><rect x="318" y="144" width="314" height="210" rx="8" fill="#e9eefb" /><path d="M286 362H664L652 378H298Z" fill="#8a909e"/>
+<g class="bz"><rect x="66" y="160" width="120" height="220" rx="24" fill="#22262f" filter="url(#sh)"/><rect x="74" y="168" width="104" height="204" rx="17" fill="#dfe8ff" /><text x="126" y="228" fill="#2b3a66" font-size="30" font-weight="700" text-anchor="middle">9:41</text></g>
+<g class="a1 c"><rect x="330" y="164" width="250" height="64" rx="18" fill="#fff" filter="url(#sh)"/><circle cx="362" cy="196" r="18" fill="#ffe1cc" /><text x="362" y="203" fill="#a04a12" font-size="18" font-weight="700" text-anchor="middle">M</text><text x="392" y="191" fill="#141820" font-size="17" font-weight="700" text-anchor="start">Mum</text><text x="392" y="214" fill="#3a3e4a" font-size="18" font-weight="500" text-anchor="start">Dinner at six?</text></g>
+<g class="a2"><rect x="420" y="250" width="200" height="46" rx="23" fill="#0a84ff" /><text x="520" y="280" fill="#fff" font-size="20" font-weight="700" text-anchor="middle">On my way!</text></g>
+<g class="a3"><text x="596" y="320" fill="#5b6070" font-size="17" font-weight="600" text-anchor="middle">Sent</text><circle cx="558" cy="314" r="10" fill="#1e8e3e" /><path d="M553.5 314l3.2 3.5999999999999996l6.0 -6.800000000000001" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" /></g>
+<text x="126" y="416" fill="#5b6070" font-size="20" font-weight="600" text-anchor="middle">Your phone</text>
+<text x="475" y="416" fill="#5b6070" font-size="20" font-weight="600" text-anchor="middle">Your computer</text>
+</svg>

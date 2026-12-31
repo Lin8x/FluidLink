@@ -56,6 +56,34 @@ window gets the phone layout, a wide one the full sidebar, on any system.
 
 ## Features
 
+
+<p align="center">
+  <img src="docs/images/how-it-works.svg" width="600" alt="A phone buzzes. Its message hops onto the computer, and a reply is typed there and sent.">
+</p>
+
+<table>
+<tr>
+<td width="50%" valign="top"><h3>🖥️ See your phone on your computer</h3>Click and type on it too.</td>
+<td width="50%" valign="top"><h3>📱 Open one phone app</h3>It gets its own window.</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><h3>🖼️ Grab your photos</h3>New ones show up in seconds.</td>
+<td width="50%" valign="top"><h3>📁 Drag files both ways</h3>From phone to computer, or back.</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><h3>🔔 Answer from your keyboard</h3>Texts and alerts show up on the computer.</td>
+<td width="50%" valign="top"><h3>📋 Copy here, paste there</h3>Text and pictures.</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><h3>📣 Find your phone</h3>Make it ring, even on silent.</td>
+<td width="50%" valign="top"><h3>✋ You decide</h3>Pick what each computer may use.</td>
+</tr>
+</table>
+
+<details>
+<summary><b>See every feature</b></summary>
+<br>
+
 - **Screen:** see and control an Android phone or tablet, without developer options: press Start and agree on the phone. Click, scroll and type; Ctrl+V pastes from the computer and Ctrl+C copies back. Full screen (F11) with a small floating toolbar.
 - **The phone as an app:** open its whole screen, or any one of its apps, in a resizable window that keeps the phone's shape. Each app runs on its own virtual screen (Android 10+), so the phone stays free. Apps in their own windows need a one-time setup with developer options. Add any of them to your app menu and desktop, then pin them like native apps.
 - **Photos:** a live grid (new photos show up within seconds), open any photo in the editor you choose with the edit saved back to the phone as a new version, save to the computer, move, and delete with undo.
@@ -66,6 +94,8 @@ window gets the phone layout, a wide one the full sidebar, on any system.
 - **Tools:** ring my phone (even on silent), send a link, media controls, battery and storage.
 - **Per-computer permissions on the phone:** choose what each linked computer can use (photos, files, notifications, texts, clipboard, tools).
 - **In-app updates:** checks daily, downloads the update, checks its signature, and installs it.
+
+</details>
 
 ## Installation
 
